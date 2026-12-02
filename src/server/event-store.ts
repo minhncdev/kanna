@@ -804,11 +804,10 @@ export class EventStore {
           createdAt: event.timestamp,
           updatedAt: event.timestamp,
           unread: false,
-          provider: event.nativeHistory?.provider ?? null,
+          provider: null,
           planMode: false,
           autoPlan: false,
-          sessionToken: event.nativeHistory?.sessionId ?? null,
-          ...(event.nativeHistory ? { nativeHistory: event.nativeHistory, lastModel: event.nativeHistory.model, lastMessageAt: event.nativeHistory.updatedAt, hasMessages: true } : {}),
+          sessionToken: null,
           pendingForkSessionToken: null,
           hasMessages: false,
           lastTurnOutcome: null,
@@ -858,12 +857,9 @@ export class EventStore {
         if (event.owed) {
           chat.reportOwed = true
           if (event.reportedThrough !== undefined) chat.reportedThrough = event.reportedThrough
-          else if (event.scheduleId) chat.reportScheduleId = event.scheduleId
-          else delete chat.reportScheduleId
         } else {
           delete chat.reportOwed
           delete chat.reportedThrough
-          delete chat.reportScheduleId
         }
         break
       }
@@ -1533,27 +1529,6 @@ export class EventStore {
     return this.state.chatsById.get(chatId)!
   }
 
-  /** Atomic mapping only. Native transcript stays in its provider's store. */
-  async adoptNativeHistory(projectId: string, native: import("../shared/native-history").NativeHistorySummary) {
-    const project = this.state.projectsById.get(projectId)
-    if (!project || project.deletedAt) throw new Error("Project not found")
-    const event: ChatEvent = { v: STORE_VERSION, type: "chat_created", timestamp: native.createdAt,
-      chatId: crypto.randomUUID(), projectId, title: native.title, nativeHistory: native }
-    let adopted: ChatRecord | undefined
-    await this.enqueueWrite(async () => {
-      const existing = [...this.state.chatsById.values()].find((chat) => chat.nativeHistory?.id === native.id)
-      if (existing) {
-        if (existing.deletedAt) throw new Error("Native conversation was already adopted and deleted. Restore its Kanna mapping instead of creating another owner.")
-        adopted = existing
-        return
-      }
-      await appendFile(this.chatsLogPath, `${JSON.stringify(event)}\n`, "utf8")
-      this.applyEvent(event)
-      adopted = this.state.chatsById.get(event.chatId)!
-    })
-    return adopted!
-  }
-
   /**
    * Copy a chat into a new one that resumes the same native session.
    *
@@ -1963,23 +1938,16 @@ export class EventStore {
     await this.append(this.chatsLogPath, event)
   }
 
-  /**
-   * Marks whether a sub-chat still owes its parent a report. See
-   * `ChatRecord.reportOwed`. `scheduleId` arms it for a schedule's run
-   * (`ChatRecord.reportScheduleId`); arming without it, on a chat that owes
-   * one for a schedule, makes the report the parent's own.
-   */
-  async setReportOwed(chatId: string, owed: boolean, options?: { scheduleId?: string }) {
+  /** Marks whether a sub-chat still owes its parent a report. See `ChatRecord.reportOwed`. */
+  async setReportOwed(chatId: string, owed: boolean) {
     const chat = this.requireChat(chatId)
-    const scheduleId = owed ? options?.scheduleId : undefined
-    if (Boolean(chat.reportOwed) === owed && chat.reportScheduleId === scheduleId) return
+    if (Boolean(chat.reportOwed) === owed) return
     const event: ChatEvent = {
       v: STORE_VERSION,
       type: "chat_report_owed_set",
       timestamp: Date.now(),
       chatId,
       owed,
-      ...(scheduleId ? { scheduleId } : {}),
     }
     await this.append(this.chatsLogPath, event)
   }
@@ -2484,7 +2452,6 @@ export class EventStore {
 
   async setSessionToken(chatId: string, sessionToken: string | null) {
     const chat = this.requireChat(chatId)
-    if (chat.nativeHistory && sessionToken !== chat.nativeHistory.sessionId) throw new Error("Native session identity changed. Refusing to replace its original session token.")
     if (chat.sessionToken === sessionToken) return
     const event: TurnEvent = {
       v: STORE_VERSION,

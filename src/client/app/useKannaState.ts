@@ -174,7 +174,6 @@ function useKannaSocket() {
 }
 
 export interface KannaState {
-  refreshNativeHistories: (projectId: string) => Promise<string[]>
   socket: KannaSocket
   activeChatId: string | null
   activeProjectId: string | null
@@ -502,7 +501,7 @@ export function useKannaState(activeChatId: string | null): KannaState {
   }, [activeChatId, chatSnapshot])
 
   useEffect(() => {
-    if (!activeChatId || activeChatId.startsWith("native-")) {
+    if (!activeChatId) {
       setChatSnapshot(null)
       setChatReady(true)
       return
@@ -675,7 +674,7 @@ export function useKannaState(activeChatId: string | null): KannaState {
   useEffect(() => {
     const previousChatId = previousActiveChatIdRef.current
     previousActiveChatIdRef.current = activeChatId ?? null
-    if (!previousChatId || previousChatId.startsWith("native-") || previousChatId === activeChatId) return
+    if (!previousChatId || previousChatId === activeChatId) return
     if (!findSidebarChat(previousChatId)?.unread) return
     void socket.command({ type: "chat.markRead", chatId: previousChatId }).catch((error) => {
       setCommandError(error instanceof Error ? error.message : String(error))
@@ -703,13 +702,6 @@ export function useKannaState(activeChatId: string | null): KannaState {
     ?? sidebarProjectIdForChat
     ?? (activeChatStarted ? startedChat?.projectId : null)
     ?? selectedProjectId
-  const refreshNativeHistories = useCallback(async (projectId: string) => {
-    const result = await socket.command<{ warnings: string[] }>({ type: "project.nativeHistory.refresh", projectId })
-    return result.warnings
-  }, [socket])
-  useEffect(() => {
-    if (activeProjectId) void refreshNativeHistories(activeProjectId).catch(() => {})
-  }, [activeProjectId, refreshNativeHistories])
   // The open chat's project folder as the sidebar has it, for before the
   // chat's snapshot says so. Without it a chat in any project but the first
   // opened under the first one's path and changed to its own a beat later.
@@ -790,12 +782,12 @@ export function useKannaState(activeChatId: string | null): KannaState {
   const previousMessagesRef = useRef<HydratedTranscriptMessage[] | null>(null)
   const messages = useMemo(() => {
     const started = performance.now()
-    const next = processTranscriptMessages(transcriptEntries, previousMessagesRef.current, activeChatSnapshot?.runtime.streamingMessage)
+    const next = processTranscriptMessages(transcriptEntries, previousMessagesRef.current)
     recordClientPerformance("transcript_hydrate_ms", performance.now() - started)
     recordClientPerformance("transcript_entries", transcriptEntries.length)
     previousMessagesRef.current = next
     return next
-  }, [transcriptEntries, activeChatSnapshot?.runtime.streamingMessage])
+  }, [transcriptEntries])
   const previousPrompt = useMemo(() => getPreviousPrompt(messages), [messages])
   const latestToolIds = useMemo(() => getLatestToolIds(messages), [messages])
   const runtime = activeChatSnapshot?.runtime ?? null
@@ -1339,7 +1331,6 @@ export function useKannaState(activeChatId: string | null): KannaState {
 
   return {
     socket,
-    refreshNativeHistories,
     activeChatId,
     activeProjectId,
     localProjects,

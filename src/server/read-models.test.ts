@@ -818,7 +818,6 @@ describe("read models", () => {
       sessionToken: "cursor-session",
       lastTurnOutcome: null,
     })
-    state.chatsById.set("chat-qoder", { ...state.chatsById.get("chat-cursor")!, id: "chat-qoder", provider: "qoder" })
     // Busy, but with a settled turn behind it — the fork branches from there.
     state.chatsById.set("chat-active-again", {
       id: "chat-active-again",
@@ -848,7 +847,6 @@ describe("read models", () => {
     expect(sidebar.projectGroups[0]?.chats.find((chat) => chat.chatId === "chat-draining")?.canFork).toBeUndefined()
     // Cursor has no fork primitive, so forking is disabled even with a live session.
     expect(sidebar.projectGroups[0]?.chats.find((chat) => chat.chatId === "chat-cursor")?.canFork).toBeUndefined()
-    expect(sidebar.projectGroups[0]?.chats.find((chat) => chat.chatId === "chat-qoder")?.canFork).toBeUndefined()
   })
 
   describe("uncommittedWork", () => {

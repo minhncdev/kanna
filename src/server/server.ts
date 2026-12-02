@@ -60,8 +60,6 @@ import { deleteProjectUpload, inferAttachmentContentType, inferProjectFileConten
 import { getProjectUploadDir } from "./paths"
 import { zipPreviewResponse } from "./zip-preview"
 import { inheritShellPath } from "./process-utils"
-import { WebPushManager } from "./web-push"
-import { handleWebPushRequest } from "./web-push-routes"
 
 const MAX_UPLOAD_FILES = 50
 // Lower than an agent's attachments (kanna-display-tools.ts) for two reasons.
@@ -227,20 +225,6 @@ export async function startKannaServer(options: StartKannaServerOptions = {}) {
   /** Only set when *this* process paired; the CLI owns a handed-in runtime. */
   let selfPairedCloud: CloudRuntime | null = null
   await store.initialize()
-  let webPush: WebPushManager | null = new WebPushManager({
-    dataDir: store.dataDir,
-    contact: process.env.KANNA_WEB_PUSH_CONTACT,
-    getChat: (id) => store.getChat(id) ?? undefined,
-    warn: (message) => console.warn(`${LOG_PREFIX} ${message}`),
-  })
-  try { await webPush.initialize() }
-  catch {
-    console.warn(`${LOG_PREFIX} Web Push disabled: cannot read private push state`)
-    webPush = null
-  }
-  if (process.env.KANNA_WEB_PUSH_CONTACT && webPush && !webPush.configured) {
-    console.warn(`${LOG_PREFIX} Web Push disabled: invalid KANNA_WEB_PUSH_CONTACT`)
-  }
   await diffStore.initialize()
   await store.migrateLegacyTranscripts(options.onMigrationProgress)
   // Not awaited: this streams every transcript once per data dir, which on a
@@ -301,10 +285,6 @@ export async function startKannaServer(options: StartKannaServerOptions = {}) {
   // the broadcast that follows already reflects them.
   store.onTurnEnded = (chatId) => {
     void turnFiles.endTurn(chatId).finally(() => worktreeProbe.refreshForChat(chatId))
-    const chat = store.getChat(chatId)
-    void webPush?.recordCompletion(chat ? { ...chat } : undefined).catch(() => {
-      console.warn(`${LOG_PREFIX} Web Push completion could not be persisted`)
-    })
   }
   const terminals = new TerminalManager()
   const portTunnels = new PortTunnelManager({
@@ -738,23 +718,6 @@ export async function startKannaServer(options: StartKannaServerOptions = {}) {
             }
           }
 
-          if (url.pathname.startsWith("/api/web-push/")) {
-            if (!webPush) {
-              return withOriginAgentCluster(Response.json({ error: "Web Push unavailable" }, {
-                status: 503, headers: { "Cache-Control": "no-store" },
-              }))
-            }
-            const scheme = options.trustProxy
-              && req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https"
-              ? "https:" : url.protocol
-            const origin = requestClass === "proxied" && cloud
-              ? cloud.identity.appOrigin : `${scheme}//${url.host}`
-            return withOriginAgentCluster((await handleWebPushRequest(req, webPush, {
-              authenticated: requestClass === "proxied" || Boolean(auth?.isAuthenticated(req)),
-              origin,
-            })) ?? undefined)
-          }
-
           if (url.pathname === "/ws") {
             return withOriginAgentCluster(upgradeWebSocket())
           }
@@ -958,7 +921,6 @@ export async function startKannaServer(options: StartKannaServerOptions = {}) {
 
   const shutdown = async () => {
     pairSession?.stop()
-    await webPush?.stop()
     // A runtime handed in by the CLI is stopped by the CLI; one this process
     // attached at pair time is ours to take down.
     await selfPairedCloud?.stop()
@@ -1345,10 +1307,7 @@ async function serveStatic(distDir: string, pathname: string) {
   )
 }
 
-function getStaticHeaders(requestedPath: string): HeadersInit | undefined {
-  if (requestedPath === "/push-sw.js") {
-    return { "Cache-Control": "no-store", "Content-Type": "application/javascript; charset=utf-8" }
-  }
+function getStaticHeaders(requestedPath: string) {
   if (requestedPath.endsWith(".html")) {
     return {
       "Cache-Control": "no-store",

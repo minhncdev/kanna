@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { AuthServiceSnapshot, ProviderAuthSnapshot } from "../../shared/types"
-import { getSetupLaunchAction, getSetupStatus, getUnauthenticatedHarnesses } from "./providerAuthStore"
+import { getSetupLaunchAction } from "./providerAuthStore"
 
 function service(
   id: AuthServiceSnapshot["service"],
@@ -71,17 +71,5 @@ describe("getSetupLaunchAction", () => {
     // Resolved with something missing → re-open; fully connected → stay quiet.
     expect(getSetupLaunchAction(snapshotWith("signed_out"), shown)).toBe("open")
     expect(getSetupLaunchAction(snapshotWith("signed_in"), shown)).toBe("none")
-  })
-})
-
-describe("Qoder setup gating", () => {
-  test("Qoder-only login counts as agent connection; missing Qoder gates selection", () => {
-    const snapshot = snapshotWith("signed_out")
-    snapshot.services.push(service("qoder", "signed_in"))
-    expect(getSetupStatus(snapshot).anyAgentConnected).toBe(true)
-    expect(getUnauthenticatedHarnesses(snapshot).has("qoder")).toBe(false)
-    snapshot.services[snapshot.services.length - 1] = service("qoder", "not_installed")
-    expect(getSetupStatus(snapshot).anyAgentConnected).toBe(false)
-    expect(getUnauthenticatedHarnesses(snapshot).has("qoder")).toBe(true)
   })
 })

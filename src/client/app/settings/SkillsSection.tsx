@@ -22,7 +22,6 @@ const PROVIDER_LABELS: Record<AgentProvider, string> = {
   cursor: "Cursor",
   grok: "Grok",
   pi: "Pi",
-  qoder: "Qoder",
 }
 
 function formatInstallCount(count: number) {

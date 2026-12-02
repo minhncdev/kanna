@@ -356,20 +356,6 @@ export function ProvidersSection({
             />
           </SettingsRow>
 
-          <SettingsRow def={SETTINGS_ROWS.qoderDefaults} description={null} icon={<ProviderLogo provider="qoder" />} wideControl>
-            <ChatPreferenceControls
-              availableProviders={state.availableProviders}
-              selectedProvider="qoder"
-              showProviderPicker={false}
-              providerLocked
-              model={providerDefaults.qoder.model}
-              modelOptions={providerDefaults.qoder.modelOptions}
-              onModelChange={(_, model) => handleProviderDefaultModelChange("qoder", model)}
-              onModelOptionChange={() => {}}
-              className="justify-start flex-wrap"
-            />
-          </SettingsRow>
-
           <SettingsRow def={SETTINGS_ROWS.piDefaults} description={null} icon={<ProviderLogo provider="pi" />} wideControl>
             <ChatPreferenceControls
               availableProviders={state.availableProviders}

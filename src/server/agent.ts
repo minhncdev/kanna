@@ -43,9 +43,7 @@ import { STRUCTURED_RESULT_TOOL_KINDS } from "./events"
 import type { AnalyticsReporter } from "./analytics"
 import { NoopAnalyticsReporter } from "./analytics"
 import { CodexAppServerManager } from "./codex-app-server"
-import { assertNativeResumeIdentity } from "./native-history"
 import { CursorCliManager } from "./cursor-cli"
-import { QoderAcpManager, readQoderImages } from "./qoder-acp"
 import { fetchGrokAccountUsage, GrokCliManager } from "./grok-cli"
 import { PiAgentManager, resolvePiConnection } from "./pi-agent"
 import { type GenerateChatTitleResult, generateTitleForChatDetailed } from "./generate-title"
@@ -72,7 +70,6 @@ import {
   applyCodexModels,
   applyCursorModels,
   applyGrokModels,
-  applyQoderModels,
   type ClaudeSdkModelInfo,
   cursorModelIdForOptions,
   getServerProviderCatalog,
@@ -86,7 +83,7 @@ import {
 } from "./provider-catalog"
 import type { ProviderModelCache } from "./provider-model-cache"
 import { probeClaudeModels } from "./claude-model-probe"
-import { isImageAttachment, providerAttachmentError, providerHasKannaTools, resolveClaudeApiModelId } from "../shared/types"
+import { providerHasKannaTools, resolveClaudeApiModelId } from "../shared/types"
 import { fallbackTitleFromMessage } from "./generate-title"
 import { asNumber, asRecord } from "../shared/json"
 import { buildHandoffContext, buildHandoffMessageContent, type HandoffContext } from "./handoff"
@@ -245,7 +242,6 @@ function getToolRequestPreview(tool: PendingToolRequest["tool"]) {
 }
 
 interface ActiveTurn {
-  streamingMessage?: Extract<TranscriptEntry, { kind: "assistant_text" }>
   customTools?: KannaToolRuntime
   chatId: string
   provider: AgentProvider
@@ -352,7 +348,6 @@ export interface AgentCoordinatorArgs {
   onStateChange: (chatId?: string, options?: { immediate?: boolean }) => void
   analytics?: AnalyticsReporter
   codexManager?: CodexAppServerManager
-  qoderManager?: QoderAcpManager
   cursorManager?: CursorCliManager
   grokManager?: GrokCliManager
   piManager?: PiAgentManager
@@ -1254,7 +1249,6 @@ export class AgentCoordinator {
   private readonly onStateChange: (chatId?: string, options?: { immediate?: boolean }) => void
   private readonly analytics: AnalyticsReporter
   private readonly codexManager: CodexAppServerManager
-  private readonly qoderManager: QoderAcpManager
   private readonly cursorManager: CursorCliManager
   private readonly grokManager: GrokCliManager
   private readonly piManager: PiAgentManager
@@ -1304,8 +1298,6 @@ export class AgentCoordinator {
    * those, and a chat read as idle inside one would be reported finished.
    */
   private readonly startingTurns = new Map<string, number>()
-  /** Stop invalidates late preflight continuations, even once the active turn is gone. */
-  private readonly stopGenerations = new Map<string, number>()
   /** Per chat: the timer that closes its agent process once it has sat idle. */
   private readonly idleCloseTimers = new Map<string, ReturnType<typeof setTimeout>>()
   /**
@@ -1342,7 +1334,6 @@ export class AgentCoordinator {
     // Optional: test stand-ins for the manager predate it.
     this.codexManager.setTaskActivityListener?.((chatId, update) => this.applySubagentActivity(chatId, update))
     this.codexManager.setProviderActivityListener?.((chatId) => this.touchIdleClose(chatId))
-    this.qoderManager = args.qoderManager ?? new QoderAcpManager()
     this.cursorManager = args.cursorManager ?? new CursorCliManager()
     this.grokManager = args.grokManager ?? new GrokCliManager()
     this.piManager = args.piManager ?? new PiAgentManager()
@@ -2171,10 +2162,6 @@ export class AgentCoordinator {
       }
     }
 
-    if (provider === "qoder") {
-      return { model: normalizeServerModel(provider, options.model), effort: undefined, serviceTier: undefined, planMode: false, autoPlan: false }
-    }
-
     if (provider === "cursor") {
       const modelOptions = normalizeCursorModelOptions(options.modelOptions)
       return {
@@ -2219,24 +2206,12 @@ export class AgentCoordinator {
     }
   }
 
-  private async validateQoderImages(chatId: string, attachments: ChatAttachment[]) {
-    if (!attachments.some(isImageAttachment)) return
-    const project = this.store.getProject(this.store.requireChat(chatId).projectId)
-    if (!project) throw new Error("Project not found")
-    await readQoderImages(project.localPath, attachments)
-    await this.qoderManager.checkImageSupport(project.localPath)
-  }
-
   private async enqueueMessage(
     chatId: string,
     content: string,
     attachments: ChatAttachment[],
     options?: SendMessageOptions & { source?: MessageSource },
   ) {
-    const provider = this.resolveProvider(options ?? {}, this.store.requireChat(chatId).provider)
-    const attachmentError = providerAttachmentError(provider, attachments)
-    if (attachmentError) throw new Error(attachmentError)
-    if (provider === "qoder") await this.validateQoderImages(chatId, attachments)
     const queued = await this.store.enqueueMessage(chatId, {
       content,
       attachments,
@@ -2253,25 +2228,12 @@ export class AgentCoordinator {
   }
 
   private async dequeueAndStartQueuedMessage(chatId: string, queuedMessage: QueuedChatMessage, options?: { steered?: boolean }) {
-    const stopGeneration = this.stopGenerations.get(chatId) ?? 0
-    const chat = this.store.requireChat(chatId)
-    const provider = this.resolveProvider(queuedMessage, chat.provider)
-    const attachmentError = providerAttachmentError(provider, queuedMessage.attachments)
-    if (attachmentError) throw new Error(attachmentError)
-    if (provider === "qoder") await this.validateQoderImages(chatId, queuedMessage.attachments)
-    if (provider === "qoder" && stopGeneration !== (this.stopGenerations.get(chatId) ?? 0)) return
-    // A queued message must not be dropped when the native identity moved
-    // while it waited: verify before removing it from the queue.
-    if (chat.nativeHistory) {
-      const project = this.store.getProject(chat.projectId)
-      if (!project) throw new Error("Project not found")
-      await assertNativeResumeIdentity(chat.nativeHistory, { provider, sessionToken: chat.sessionToken,
-        pendingForkSessionToken: chat.pendingForkSessionToken, cwd: project.localPath })
-    }
     await this.store.removeQueuedMessage(chatId, queuedMessage.id)
     // Before the turn starts, as a send from the parent arms it: a stop since
     // the message was queued may have released the report it was owed.
     await this.orchestration?.armReportForQueuedMessage(chatId, queuedMessage.source)
+    const chat = this.store.requireChat(chatId)
+    const provider = this.resolveProvider(queuedMessage, chat.provider)
     const settings = this.getProviderSettings(provider, queuedMessage, chatId)
     await this.startTurnForChat({
       chatId,
@@ -2468,16 +2430,6 @@ export class AgentCoordinator {
   }
 
   private async startTurn(args: StartTurnArgs) {
-    const nativeChat = this.store.requireChat(args.chatId)
-    if (nativeChat.nativeHistory) {
-      const project = this.store.getProject(nativeChat.projectId)
-      if (!project) throw new Error("Project not found")
-      await assertNativeResumeIdentity(nativeChat.nativeHistory, { provider: args.provider, sessionToken: nativeChat.sessionToken,
-        pendingForkSessionToken: nativeChat.pendingForkSessionToken, cwd: project.localPath })
-    }
-    const attachmentError = providerAttachmentError(args.provider, args.attachments)
-    if (attachmentError) throw new Error(attachmentError)
-    // Qoder preflight runs before queue mutation; the adapter revalidates bytes at delivery.
 
     // Close any lingering draining stream before starting a new turn.
     const draining = this.drainingStreams.get(args.chatId)
@@ -2544,7 +2496,7 @@ export class AgentCoordinator {
     // handoff — clear the stale token, mark a "Conversation Restored" boundary,
     // and prepend the rebuilt context on the wire. Runs before the user prompt
     // is appended so the boundary precedes it, mirroring the handoff ordering.
-    const restore = !chat.nativeHistory && !handoff && previousProvider !== null
+    const restore = !handoff && previousProvider !== null
       && await this.detectLostProviderSession({
         chatId: args.chatId,
         provider: args.provider,
@@ -2576,7 +2528,7 @@ export class AgentCoordinator {
       void this.generateTitleInBackground(args.chatId, args.content, project.localPath, optimisticTitle ?? "New Chat")
     }
 
-    const onToolRequest = (request: HarnessToolRequest, signal?: AbortSignal) => this.requestToolInput(args.chatId, request, signal)
+    const onToolRequest = (request: HarnessToolRequest) => this.requestToolInput(args.chatId, request)
     let markToolsReady!: () => void
     const toolsReady = new Promise<void>((resolve) => { markToolsReady = resolve })
     const customTools: KannaToolHost = {
@@ -2661,7 +2613,7 @@ export class AgentCoordinator {
     // its next turn.
     const delegator = Boolean(this.store.getChat(args.chatId)?.delegator)
     // Also read here, so the setting reaches the next turn and never a running
-    // one. Claude, Codex and Qoder can start without the user's servers:
+    // one. Only Claude and Codex can be started without the user's servers:
     // cursor-agent and grok have no launch option for it, and Pi has no MCP.
     const disablePreconfiguredMcp = this.disablePreconfiguredMcp()
     let turn: HarnessTurn
@@ -2682,21 +2634,6 @@ export class AgentCoordinator {
         onToolRequest,
         customTools,
         env: toolEnv,
-      })
-    } else if (args.provider === "qoder") {
-      const content = wireContent.trim() || (args.attachments.length ? "Please inspect the attached files." : "")
-      turn = await this.qoderManager.startTurn({
-        cwd: project.localPath,
-        content: appendSystemMessageBlock(buildPromptText(content, args.attachments.filter((attachment) => !isImageAttachment(attachment))), buildKannaSystemMessage(buildKannaAgentId("qoder", args.model), { tools: false })),
-        attachments: args.attachments,
-        model: args.model,
-        sessionToken: chat.sessionToken,
-        disablePreconfiguredMcp,
-        onToolRequest,
-        onModels: (models) => {
-          void this.modelCache?.record("qoder", [models])
-          if (applyQoderModels([models])) this.emitStateChange()
-        },
       })
     } else if (args.provider === "cursor") {
       // Refresh the model catalog off the turn's critical path if a previous
@@ -2765,7 +2702,6 @@ export class AgentCoordinator {
         sessionToken: chat.sessionToken,
         pendingForkSessionToken: chat.pendingForkSessionToken,
         pendingForkAt: chat.pendingForkAt,
-        strictResume: Boolean(chat.nativeHistory),
         disablePreconfiguredMcp,
       })
       if (chat.pendingForkSessionToken && started?.sessionToken) {
@@ -2997,18 +2933,7 @@ export class AgentCoordinator {
     const chatId = command.chatId
     if (!chatId) throw new Error("Missing chatId")
 
-    const stopGeneration = this.stopGenerations.get(chatId) ?? 0
     const chat = this.store.requireChat(chatId)
-    const resolvedProvider = this.resolveProvider(command, chat.provider)
-    if (chat.nativeHistory) {
-      const project = this.store.getProject(chat.projectId)
-      if (!project) throw new Error("Project not found")
-      await assertNativeResumeIdentity(chat.nativeHistory, { provider: resolvedProvider, sessionToken: chat.sessionToken,
-        pendingForkSessionToken: chat.pendingForkSessionToken, cwd: project.localPath })
-    }
-    const attachmentError = providerAttachmentError(resolvedProvider, command.attachments ?? [])
-    if (attachmentError) throw new Error(attachmentError)
-    if (resolvedProvider === "qoder") await this.validateQoderImages(chatId, command.attachments ?? [])
     // Sending a message to an archived chat resurrects it (viewing alone
     // never unarchives).
     if (chat.archivedAt) {
@@ -3017,7 +2942,7 @@ export class AgentCoordinator {
     // `isBusy`, not just a running turn: two sends can reach an idle chat
     // together (a report and a schedule, say), and the second must queue
     // behind the turn the first is still starting rather than start its own.
-    if (this.isBusy(chatId) || (resolvedProvider === "qoder" && stopGeneration !== (this.stopGenerations.get(chatId) ?? 0))) {
+    if (this.isBusy(chatId)) {
       if (!extras?.source) this.analytics.track("message_sent")
       const queuedMessage = await this.enqueueMessage(chatId, command.content, command.attachments ?? [], {
         provider: command.provider,
@@ -3028,8 +2953,6 @@ export class AgentCoordinator {
         autoPlan: command.autoPlan,
         source: extras?.source,
       })
-      // Image preflight can outlive the busy turn; do not strand its newly queued send.
-      if (resolvedProvider === "qoder" && stopGeneration === (this.stopGenerations.get(chatId) ?? 0)) await this.maybeStartNextQueuedMessage(chatId)
       return { chatId, queuedMessageId: queuedMessage.id, queued: true as const }
     }
 
@@ -3065,7 +2988,6 @@ export class AgentCoordinator {
     command: Extract<ClientCommand, { type: "message.enqueue" }>,
     extras?: { source?: MessageSource; effort?: string },
   ) {
-    const stopGeneration = this.stopGenerations.get(command.chatId) ?? 0
     if (!extras?.source) this.analytics.track("message_sent")
     const queuedMessage = await this.enqueueMessage(command.chatId, command.content, command.attachments ?? [], {
       provider: command.provider,
@@ -3076,8 +2998,6 @@ export class AgentCoordinator {
       autoPlan: command.autoPlan,
       source: extras?.source,
     })
-    if (this.resolveProvider(command, this.store.requireChat(command.chatId).provider) === "qoder"
-      && stopGeneration !== (this.stopGenerations.get(command.chatId) ?? 0)) return { queuedMessageId: queuedMessage.id }
     if (command.steer) {
       // The same path as "Send now" on a queued message, so the two can't
       // drift. One thing it has to absorb: the turn can end while the message
@@ -3090,36 +3010,26 @@ export class AgentCoordinator {
           && this.activeTurns.has(command.chatId)
         if (!drained) throw error
       }
-    } else if (this.resolveProvider(command, this.store.requireChat(command.chatId).provider) === "qoder") {
-      // Image preflight may outlive the active turn and its only queue-drain attempt.
-      await this.maybeStartNextQueuedMessage(command.chatId)
     }
     return { queuedMessageId: queuedMessage.id }
   }
 
   async steer(command: Extract<ClientCommand, { type: "message.steer" }>) {
-    const stopGeneration = this.stopGenerations.get(command.chatId) ?? 0
     const queuedMessage = this.store.getQueuedMessage(command.chatId, command.queuedMessageId)
     if (!queuedMessage) {
       throw new Error("Queued message not found")
     }
 
-    // Reserve before async image preflight, so the finishing turn cannot drain this same message.
+    logClaudeSteer("steer_requested", {
+      chatId: command.chatId,
+      queuedMessageId: command.queuedMessageId,
+      activeTurn: this.activeTurns.has(command.chatId),
+      queuedMessagePreview: queuedMessage.content.slice(0, 160),
+    })
+
+    // The chat is not idle between the cancel and the turn that replaces it.
     this.markStarting(command.chatId)
     try {
-      const provider = this.resolveProvider(queuedMessage, this.store.requireChat(command.chatId).provider)
-      const attachmentError = providerAttachmentError(provider, queuedMessage.attachments)
-      if (attachmentError) throw new Error(attachmentError)
-      if (provider === "qoder") await this.validateQoderImages(command.chatId, queuedMessage.attachments)
-      if (provider === "qoder" && stopGeneration !== (this.stopGenerations.get(command.chatId) ?? 0)) return
-
-      logClaudeSteer("steer_requested", {
-        chatId: command.chatId,
-        queuedMessageId: command.queuedMessageId,
-        activeTurn: this.activeTurns.has(command.chatId),
-        queuedMessagePreview: queuedMessage.content.slice(0, 160),
-      })
-
       if (this.activeTurns.has(command.chatId)) {
         await this.cancel(command.chatId, { hideInterrupted: true })
       }
@@ -3212,8 +3122,6 @@ export class AgentCoordinator {
         }
         return { provider: "grok", skills: scanGrokSkills({ cwd }), origin: "filesystem" }
       }
-      case "qoder":
-        return { provider: "qoder", skills: [], origin: "live" }
       case "pi": {
         const skills = await this.piManager.listSkills({ chatId: command.chatId, cwd })
         return { provider: "pi", skills, origin: "live" }
@@ -3333,7 +3241,6 @@ export class AgentCoordinator {
     if (!chat.provider) {
       throw new Error("Chat must have a provider before forking")
     }
-    if (chat.provider === "qoder") throw new Error("Qoder session forking is not supported.")
     if (!chat.sessionToken && !chat.pendingForkSessionToken) {
       throw new Error("Chat has no session to fork")
     }
@@ -3613,10 +3520,6 @@ export class AgentCoordinator {
     }
   }
 
-  getStreamingMessage(chatId: string) {
-    return this.activeTurns.get(chatId)?.streamingMessage
-  }
-
   private async runTurn(active: ActiveTurn) {
     const customToolEvents = new KannaToolEventFilter()
     try {
@@ -3624,12 +3527,6 @@ export class AgentCoordinator {
         // Once cancelled, stop processing further stream events.
         // cancel() already removed us from activeTurns and notified the UI.
         if (active.cancelRequested) break
-
-        if (event.type === "streaming_text" && event.entry?.kind === "assistant_text") {
-          active.streamingMessage = event.entry
-          this.emitStateChange(active.chatId)
-          continue
-        }
 
         if (event.type === "session_token" && event.sessionToken) {
           await this.store.setSessionToken(active.chatId, event.sessionToken)
@@ -3645,7 +3542,6 @@ export class AgentCoordinator {
         }
 
         if (!event.entry || customToolEvents.skip(event.entry)) continue
-        if (active.streamingMessage?._id === event.entry._id) active.streamingMessage = undefined
         await this.store.appendMessage(active.chatId, event.entry)
         this.trackSubagentFromEntry(active.chatId, active.provider, event.entry)
 
@@ -3674,11 +3570,6 @@ export class AgentCoordinator {
       }
     } catch (error) {
       if (!active.cancelRequested) {
-        if (active.streamingMessage) {
-          const message = active.streamingMessage
-          active.streamingMessage = undefined
-          await this.store.appendMessage(active.chatId, message)
-        }
         const message = error instanceof Error ? error.message : String(error)
         await this.store.appendMessage(
           active.chatId,
@@ -3780,7 +3671,6 @@ export class AgentCoordinator {
     // it back, so neither is a stop. Fired even when nothing is running here:
     // an idle chat can still have sub-chats to stop.
     const stopped = !options?.hideInterrupted && !this.shuttingDown
-    if (stopped) this.stopGenerations.set(chatId, (this.stopGenerations.get(chatId) ?? 0) + 1)
     if (stopped && options?.cascade !== false) this.onChatStopped?.(chatId)
 
     // Also clean up any draining stream for this chat.
@@ -3802,11 +3692,6 @@ export class AgentCoordinator {
     // Guard against concurrent cancel() calls — only the first one does work.
     if (active.cancelRequested) return
     active.cancelRequested = true
-    if (active.streamingMessage) {
-      const message = active.streamingMessage
-      active.streamingMessage = undefined
-      await this.store.appendMessage(chatId, message)
-    }
 
     // Keep in-flight stream entries (emitted before the interrupt lands)
     // from re-registering an active turn via resumeBackgroundTurn, and mark
@@ -3839,7 +3724,6 @@ export class AgentCoordinator {
       if (
         (active.provider === "codex" && pendingTool.tool.toolKind === "exit_plan_mode")
         || active.provider === "grok"
-        || active.provider === "qoder"
       ) {
         pendingTool.resolve(result)
       }

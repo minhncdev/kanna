@@ -166,7 +166,7 @@ export function ThreadRowBody({
         hasDraft={hasDraft}
         showProjectIcon={showProjectIcon}
         detailLabel={detailLabel}
-        hoverActions={thread.row.nativeHistory ? undefined : hoverActions}
+        hoverActions={hoverActions}
       />
     </div>
   )
@@ -284,8 +284,6 @@ export function ThreadRowMenu({
   const clearDraft = useChatInputStore((state) => state.clearDraft)
   const commands = useChatMenuCommands()
   const toggleTitle = commands !== null && !archived ? delegatorToggleTitle(thread.row) : null
-
-  if (thread.row.nativeHistory) return <>{children}</>
 
   return (
     <ChatRowMenu

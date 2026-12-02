@@ -122,8 +122,6 @@ export function getEffectiveComposerState(
         planMode: composerState.planMode,
         autoPlan: composerState.autoPlan,
       }
-    case "qoder":
-      return { provider: "qoder", model: chatModel ?? providerDefaults.qoder.model, modelOptions: {}, planMode: false, autoPlan: false }
     case "pi":
       return {
         provider: "pi",
@@ -248,7 +246,7 @@ export function deriveComposerOptionControls(
     fastMode?: boolean
   }
 
-  const reasoning = (state.provider === "cursor" || state.provider === "qoder")
+  const reasoning = state.provider === "cursor"
     ? null
     : {
       options: (

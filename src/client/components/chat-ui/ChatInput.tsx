@@ -10,7 +10,6 @@ import {
   type ProviderCatalogEntry,
   resolveClaudeContextWindowMaxTokens,
   resolveModelLabel,
-  providerAttachmentError,
 } from "../../../shared/types"
 import { Button } from "../ui/button"
 import { Textarea } from "../ui/textarea"
@@ -521,7 +520,6 @@ const ChatInputInner = forwardRef<ChatInputHandle, Props>(function ChatInput({
   }, [value, caretPosition, draftId, setDraft])
 
   const uploadedAttachments = attachments.filter((attachment) => attachment.status === "uploaded")
-  const attachmentError = providerAttachmentError(selectedProvider, uploadedAttachments)
   const hasPendingUploads = attachments.some((attachment) => attachment.status === "uploading")
   const canSubmit = value.trim().length > 0 || uploadedAttachments.length > 0
   // Open while Stop asks whether the sub-chats stop too (StopChoicePopover).
@@ -976,8 +974,6 @@ const ChatInputInner = forwardRef<ChatInputHandle, Props>(function ChatInput({
       modelOptions = { grok: { ...providerPrefs.modelOptions } }
     } else if (providerPrefs.provider === "pi") {
       modelOptions = { pi: { ...providerPrefs.modelOptions } }
-    } else if (providerPrefs.provider === "qoder") {
-      modelOptions = { qoder: {} }
     } else {
       modelOptions = { codex: { ...providerPrefs.modelOptions } }
     }
@@ -993,7 +989,7 @@ const ChatInputInner = forwardRef<ChatInputHandle, Props>(function ChatInput({
   }
 
   async function handleSubmit(options?: { withModifier?: boolean }) {
-    if (!canSubmit || hasPendingUploads || attachmentError) return
+    if (!canSubmit || hasPendingUploads) return
 
     const nextValue = value
     const previousAttachments = attachmentsRef.current
@@ -1404,7 +1400,7 @@ const ChatInputInner = forwardRef<ChatInputHandle, Props>(function ChatInput({
               onClick={(event) => {
                 if (event.detail === 0) runPrimaryAction(event.metaKey || event.ctrlKey)
               }}
-              disabled={disabled || (!canCancel && !canSubmit) || hasPendingUploads || (!showStop && Boolean(attachmentError))}
+              disabled={disabled || (!canCancel && !canSubmit) || hasPendingUploads}
               size="icon"
               className={cn(
                 "flex-shrink-0 bg-slate-600 text-white dark:bg-white dark:text-slate-900 rounded-full cursor-pointer touch-manipulation disabled:bg-white/60 disabled:text-slate-700",
@@ -1669,7 +1665,7 @@ const ChatInputInner = forwardRef<ChatInputHandle, Props>(function ChatInput({
           )}
         </div>
 
-        {attachmentError || uploadError ? <UploadErrorNotice report={attachmentError ? simpleUploadError(attachmentError) : uploadError!} /> : null}
+        {uploadError ? <UploadErrorNotice report={uploadError} /> : null}
       </div>
 
       {/* Hidden picker for the command palette's "Attach Files" action. */}

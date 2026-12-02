@@ -8,7 +8,6 @@ import { waitingOnLabel } from "../../lib/waiting-on"
 import { AnimatedShinyText } from "../ui/animated-shiny-text"
 import { ProjectIcon } from "../ui/project-icon"
 import { PROVIDER_ICONS } from "./ChatPreferenceControls"
-import { NativeProviderBadge } from "./sidebar/NativeProviderBadge"
 
 /**
  * Canonical inner content of a thread row — status glyph / harness icon,
@@ -150,7 +149,6 @@ export function ThreadRowContent({
   const dimTitle = dimIdleTitles && !isActive && !hasUncommittedWork && !needsAttention
   return (
     <>
-      {thread.row.provider ? <NativeProviderBadge provider={thread.row.provider} /> : null}
       {statusDot ?? (showProjectIcon && !showsDraft
         ? <ProjectIcon name={thread.projectTitle} iconUrl={thread.projectIconUrl} className={thread.archived ? "opacity-50" : undefined} />
         : HarnessIcon

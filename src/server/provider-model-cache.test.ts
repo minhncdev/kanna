@@ -27,7 +27,6 @@ describe("ProviderModelCache", () => {
     const previousBoot = new ProviderModelCache(file)
     await previousBoot.load()
     await previousBoot.record("claude", MYTHOS_ACCOUNT)
-    await previousBoot.record("qoder", [{ currentModelId: "auto", availableModels: [{ modelId: "auto", name: "Auto" }] }])
     await previousBoot.record("grok", [{ id: "grok-5", label: "Grok 5" }])
     resetServerProvidersForTests()
     expect(claudeModelIds()).not.toContain("claude-mythos-5-2")
@@ -35,7 +34,6 @@ describe("ProviderModelCache", () => {
     // A second cache over the same file (the next boot) restores both lists,
     // run through the current mapping: Mythos by its full id.
     expect(await new ProviderModelCache(file).load()).toBe(true)
-    expect(SERVER_PROVIDERS.find((provider) => provider.id === "qoder")?.models.map((model) => model.id)).toEqual(["default", "auto"])
     expect(claudeModelIds()).toEqual(["opus", "claude-mythos-5-2"])
     expect(SERVER_PROVIDERS.find((provider) => provider.id === "claude")?.defaultModel).toBe("claude-mythos-5-2")
     expect(SERVER_PROVIDERS.find((provider) => provider.id === "grok")?.models.map((model) => model.id)).toEqual(["grok-5"])

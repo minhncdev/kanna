@@ -204,8 +204,6 @@ export interface StartCodexSessionArgs {
   serviceTier?: ServiceTier
   sessionToken: string | null
   pendingForkSessionToken?: string | null
-  /** Imported native identity must never recover by starting an empty thread. */
-  strictResume?: boolean
   /** The source's last turn the fork keeps (`ChatRecord.pendingForkAt`). */
   pendingForkAt?: string | null
   /** Start the thread with only Kanna's MCP server (`AppSettingsSnapshot.disablePreconfiguredMcp`). */
@@ -876,11 +874,6 @@ function itemToToolResults(item: ThreadItem): TranscriptEntry[] {
 }
 
 export class CodexAppServerManager {
-  async readNativeHistory(cwd: string, method: "thread/list" | "thread/read" | "thread/turns/list", params: Record<string, unknown>): Promise<unknown> {
-    const result = await this.withProbe(cwd, (context) => this.sendRequest(context, method, params), { timeoutMs: 15_000, maxBytes: 16 * 1024 * 1024 })
-    if (result === null) throw new Error("Codex indexed history is unavailable.")
-    return result
-  }
   private readonly sessions = new Map<string, SessionContext>()
   private readonly spawnProcess: SpawnCodexAppServer
   private onRateLimits: ((snapshot: CodexRateLimitSnapshot) => void) | null = null
@@ -997,7 +990,7 @@ export class CodexAppServerManager {
    * handshake, `run`, then kill. Account-level reads (rate limits, the model
    * list) use this when no chat has a live process to piggyback on.
    */
-  private async withProbe<T>(cwd: string, run: (context: SessionContext) => Promise<T>, bounds?: { timeoutMs: number; maxBytes: number }): Promise<T | null> {
+  private async withProbe<T>(cwd: string, run: (context: SessionContext) => Promise<T>): Promise<T | null> {
     let child: CodexAppServerProcess
     try {
       child = this.spawnProcess(cwd)
@@ -1018,20 +1011,6 @@ export class CodexAppServerManager {
       closed: false,
       disablePreconfiguredMcp: false,
     }
-    let timer: ReturnType<typeof setTimeout> | undefined
-    if (bounds) {
-      let bytes = 0
-      const boundOutput = (chunk: Buffer) => {
-        bytes += chunk.length
-        if (bytes <= bounds.maxBytes || context.closed) return
-        this.failContext(context, "Native Codex history response exceeded its read limit.")
-        child.stdout.destroy()
-        child.stderr.destroy()
-      }
-      child.stdout.on("data", boundOutput)
-      child.stderr.on("data", boundOutput)
-      timer = setTimeout(() => this.failContext(context, "Native Codex history request timed out."), bounds.timeoutMs)
-    }
     this.attachListeners(context)
     try {
       await this.sendRequest(context, "initialize", {
@@ -1041,7 +1020,6 @@ export class CodexAppServerManager {
       this.writeMessage(context, { method: "initialized" })
       return await run(context)
     } finally {
-      if (timer) clearTimeout(timer)
       context.closed = true
       try {
         child.kill("SIGKILL")
@@ -1053,8 +1031,6 @@ export class CodexAppServerManager {
 
   async startSession(args: StartCodexSessionArgs) {
     const existing = this.sessions.get(args.chatId)
-    if (args.strictResume && (!args.sessionToken || args.pendingForkSessionToken)) throw new Error("Native Codex resume requires its original thread identity.")
-    if (args.strictResume && existing && !existing.closed && existing.sessionToken !== args.sessionToken) throw new Error("Native Codex session identity changed. No turn was sent.")
     const disablePreconfiguredMcp = Boolean(args.disablePreconfiguredMcp)
     // A thread's MCP servers are fixed when it starts, so a flip of the
     // setting restarts the process; the new one resumes the same thread.
@@ -1170,7 +1146,7 @@ export class CodexAppServerManager {
             ...toolConfig,
           } satisfies ThreadResumeParams)
         } catch (error) {
-          if (args.strictResume || !isRecoverableResumeError(error)) {
+          if (!isRecoverableResumeError(error)) {
             this.stopSession(args.chatId)
             throw error
           }
@@ -1181,7 +1157,6 @@ export class CodexAppServerManager {
         response = await this.sendRequest<ThreadStartResponse>(context, "thread/start", threadParams)
       }
 
-      if (args.strictResume && response.thread.id !== args.sessionToken) throw new Error("Native Codex resume returned a different thread. No turn was sent.")
       context.sessionToken = response.thread.id
       return { sessionToken: context.sessionToken, resumeFellBack }
     } catch (error) {
@@ -1411,7 +1386,6 @@ export class CodexAppServerManager {
     const lines = createInterface({ input: context.child.stdout })
     void (async () => {
       for await (const line of lines) {
-        if (context.closed) break
         const parsed = parseJsonLine(line)
         if (!parsed) continue
 

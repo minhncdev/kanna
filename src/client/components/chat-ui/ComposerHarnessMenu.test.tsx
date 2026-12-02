@@ -111,22 +111,6 @@ describe("HarnessMenuBody", () => {
     expect(html.indexOf("Codex · Sign In")).toBeGreaterThan(html.indexOf('<span class="sr-only">Pi</span>'))
   })
 
-  test("six equal provider targets retain names and focus; Qoder has no unsupported controls", () => {
-    const html = renderMenu({ provider: "qoder", model: "default", unauthenticated: ["qoder"] })
-    expect(PROVIDERS).toHaveLength(6)
-    for (const provider of PROVIDERS) {
-      const button = segment(html, provider.id === "qoder" ? "Qoder · Sign In" : provider.label)
-      expect(button).toContain("min-h-9")
-      expect(button).toContain("flex-1")
-      expect(button).toContain("focus-visible:bg-accent")
-    }
-    expect(html).toContain('aria-label="Model"')
-    expect(html).not.toContain('aria-label="Effort"')
-    expect(html).not.toContain('aria-label="Mode"')
-    expect(html).not.toContain('role="switch"')
-    expect(segment(html, "Qoder · Sign In")).toContain('aria-pressed="true"')
-  })
-
   test("ends with the context meter: text, then a ring in Kanna's colour at every level", () => {
     const calm = renderMenu({ provider: "claude", model: "opus", contextWindow: usage(178_000, 200_000) })
     expect(calm).toContain("89% context used · 178k of 200k")

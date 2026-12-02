@@ -345,7 +345,7 @@ describe("UsageLimitsManager", () => {
     await manager.refresh()
 
     const snapshot = manager.getSnapshot()
-    expect(snapshot.providers.map((p) => p.provider)).toEqual(["claude", "codex", "cursor", "grok", "pi", "qoder"])
+    expect(snapshot.providers.map((p) => p.provider)).toEqual(["claude", "codex", "cursor", "grok", "pi"])
     expect(snapshot.providers[0]?.status).toBe("ok")
     expect(snapshot.providers[1]?.status).toBe("ok")
     expect(snapshot.providers[2]?.status).toBe("unavailable")

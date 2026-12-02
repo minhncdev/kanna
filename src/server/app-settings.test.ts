@@ -82,7 +82,6 @@ function expectedSettingsSnapshot(filePath: string, overrides: Partial<AppSettin
         planMode: false,
         autoPlan: false,
       },
-      qoder: { model: "default", modelOptions: {}, planMode: false, autoPlan: false },
       pi: {
         model: "~anthropic/claude-fable-latest",
         modelOptions: {

@@ -40,17 +40,6 @@ async function setup() {
 }
 
 describe("chat commands", () => {
-  test("Qoder unsupported image format rejects before creating a chat or dispatching", async () => {
-    const { commands, project, store, calls } = await setup()
-    const chatsBefore = store.state.chatsById.size
-    await expect(commands.send({ type: "chat.send", projectId: project.id, provider: "qoder", content: "keep", attachments: [{
-      id: "image", kind: "image", displayName: "photo.svg", mimeType: "image/svg+xml", size: 1,
-      absolutePath: "/empty/photo.png", relativePath: "photo.png", contentUrl: "/attachments/image",
-    }] })).rejects.toThrow("Qoder images must be PNG, JPEG, GIF or WebP")
-    expect(store.state.chatsById.size).toBe(chatsBefore)
-    expect(calls).toEqual([])
-  })
-
   test("creating a chat says the sidebar and the project list changed", async () => {
     const { commands, project, store } = await setup()
     const outcome = await commands.create(project.id)

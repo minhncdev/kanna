@@ -204,7 +204,7 @@ export function ProviderModelList({
   provider: AgentProvider
   providerConfig: ProviderCatalogEntry
   model: string
-  modelOptions: ClaudeModelOptions | CodexModelOptions | CursorModelOptions | PiModelOptions | Record<string, never>
+  modelOptions: ClaudeModelOptions | CodexModelOptions | CursorModelOptions | PiModelOptions
   onSelect: (modelId: string) => void
   /** Opens the Default Models dialog from pi's "Add models…" row. */
   onEditModels?: () => void
@@ -291,7 +291,7 @@ interface ChatPreferenceControlsProps {
   /** A harness switch is staged for this chat and applies on the next send. */
   providerSwitchPending?: boolean
   model: string
-  modelOptions: ClaudeModelOptions | CodexModelOptions | CursorModelOptions | PiModelOptions | Record<string, never>
+  modelOptions: ClaudeModelOptions | CodexModelOptions | CursorModelOptions | PiModelOptions
   onProviderChange?: (provider: AgentProvider) => void
   onModelChange: (provider: AgentProvider, model: string) => void
   onModelOptionChange: (change: ModelOptionChange) => void

@@ -980,7 +980,7 @@ export function CommandPalette({ state }: { state: KannaState }) {
         list.push({
           id: "change-harness",
           title: "Switch Harness…",
-          keywords: ["provider", "agent", "claude code", "codex", "cursor", "grok", "pi", "qoder", "change provider"],
+          keywords: ["provider", "agent", "claude code", "codex", "cursor", "grok", "pi", "change provider"],
           icon: <Box className={ICON_CLASS} />,
           run: () => pushPage({ page: "harness" }),
         })

@@ -21,7 +21,6 @@ const GitWidgets = lazy(() =>
   import("../../components/chat-ui/widgets/GitWidgets").then((m) => ({ default: m.GitWidgets }))
 )
 import { Card, CardContent } from "../../components/ui/card"
-import { Button } from "../../components/ui/button"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../../components/ui/resizable"
 import { actionMatchesEvent, getResolvedKeybindings } from "../../lib/keybindings"
 import { deriveLatestContextWindowSnapshot } from "../../lib/contextWindow"
@@ -41,8 +40,6 @@ import { useOpenChat } from "../useOpenChat"
 import type { DiffViewerContext } from "../../components/chat-ui/git/DiffViewer"
 import { recordChatViewed } from "../../lib/lastViewedChats"
 import { useChatExists, useChatIsDelegator, useProjectRepoUrl, useSidebarChatIsNew } from "../../stores/sidebarStore"
-import { useSidebarData } from "../../stores/sidebarStore"
-import { NativeConversationPage } from "./NativeConversationPage"
 import { useAppSettingsStore } from "../../stores/appSettingsStore"
 import { DEFAULT_PROJECT_TERMINAL_LAYOUT, isTerminalVisible, useTerminalLayoutStore } from "../../stores/terminalLayoutStore"
 import { usePaneChatKey } from "../../lib/paneVisibility"
@@ -353,6 +350,7 @@ const MobileSidebarPane = memo(function MobileSidebarPane({
       <div
         className={cn(
           "group/widgets absolute inset-y-0 right-0 flex w-[min(92vw,30rem)] max-w-full min-h-0 flex-col overflow-hidden transition-transform ease-glide motion-reduce:transition-none",
+          "pt-[max(env(safe-area-inset-top),0px)] pb-[max(env(safe-area-inset-bottom),0px)]",
           showRightSidebar ? "translate-x-0 duration-300" : "translate-x-full duration-[240ms]",
         )}
         data-right-sidebar-open={showRightSidebar ? "true" : "false"}
@@ -461,21 +459,6 @@ function ChatWorkspace({
 }
 
 export function ChatPage() {
-  const state = useOutletContext<KannaState>()
-  const sidebar = useSidebarData()
-  const [viewNative, setViewNative] = useState(false)
-  useEffect(() => setViewNative(false), [state.activeChatId])
-  const project = sidebar.projectGroups.find((group) => group.chats.some((chat) => chat.chatId === state.activeChatId))
-  const native = project?.chats.find((chat) => chat.chatId === state.activeChatId)?.nativeHistory
-  if (native && project) return <NativeConversationPage key={native.id} native={native} projectId={project.groupKey} socket={state.socket} />
-  if (viewNative && state.runtime?.nativeHistory) return <div className="flex h-full min-h-0 flex-col"><Button variant="ghost" onClick={() => setViewNative(false)}>Back to chat</Button><NativeConversationPage key={state.runtime.nativeHistory.id} native={state.runtime.nativeHistory} projectId={state.runtime.projectId} socket={state.socket} adoptedChatId={state.activeChatId ?? undefined} /></div>
-  return <div className="flex h-full min-h-0 flex-col">
-    {state.runtime?.nativeHistory ? <Button variant="ghost" size="sm" className="shrink-0 self-end" onClick={() => setViewNative(true)}>View original native history</Button> : null}
-    <div className="flex min-h-0 flex-1 flex-col"><LiveChatPage /></div>
-  </div>
-}
-
-function LiveChatPage() {
   const state = useOutletContext<KannaState>()
   const layoutRootRef = useRef<HTMLDivElement>(null)
   // Publishes the navbar's height as `--chat-navbar-h` on its parent, for

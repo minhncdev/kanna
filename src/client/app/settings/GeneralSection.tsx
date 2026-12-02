@@ -54,7 +54,6 @@ import {
   shouldPreviewChatSoundChange,
 } from "./shared"
 import { SETTINGS_ROWS } from "./registry"
-import { WebPushRow } from "./WebPushRow"
 
 const themeOptions: { value: ThemePreference; label: string }[] = [
   { value: "light", label: "Light" },
@@ -441,7 +440,6 @@ export function GeneralSection({
         </SettingsGroup>
 
         <SettingsGroup title="Notifications">
-          <WebPushRow />
           <SettingsRow def={SETTINGS_ROWS.chatSounds}>
             <SettingsSelect
               value={chatSoundPreference}

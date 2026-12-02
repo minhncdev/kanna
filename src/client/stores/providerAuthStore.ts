@@ -106,7 +106,7 @@ export function selectAuthService(
 export function getUnauthenticatedHarnesses(snapshot: ProviderAuthSnapshot | null): Set<AgentProvider> {
   const result = new Set<AgentProvider>()
   if (!snapshot) return result
-  for (const provider of ["claude", "codex", "cursor", "qoder"] as const) {
+  for (const provider of ["claude", "codex", "cursor"] as const) {
     const serviceId = authServiceForProvider(provider)
     if (!serviceId) continue
     const service = selectAuthService(snapshot, serviceId)
@@ -142,13 +142,12 @@ export function getSetupStatus(snapshot: ProviderAuthSnapshot | null): SetupStat
   const byId = new Map(services.map((service) => [service.service, service]))
   const isConnected = (id: AuthServiceId) => byId.get(id)?.authStatus === "signed_in"
   const relevant: AuthServiceId[] = ["claude", "codex", "cursor", "gh", "openrouter"]
-  if (byId.has("qoder")) relevant.push("qoder")
   const resolved = services.length > 0 && relevant.every((id) => {
     const status = byId.get(id)?.authStatus
     return status !== undefined && status !== "unknown"
   })
   const githubConnected = isConnected("gh")
-  const anyAgentConnected = isConnected("claude") || isConnected("codex") || isConnected("cursor") || isConnected("qoder")
+  const anyAgentConnected = isConnected("claude") || isConnected("codex") || isConnected("cursor")
   const openRouterConnected = isConnected("openrouter")
   return {
     resolved,

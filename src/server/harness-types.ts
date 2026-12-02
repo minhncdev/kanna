@@ -1,7 +1,7 @@
 import type { AccountInfo, AgentProvider, NormalizedToolCall, TranscriptEntry } from "../shared/types"
 
 export interface HarnessEvent {
-  type: "transcript" | "session_token" | "streaming_text"
+  type: "transcript" | "session_token"
   entry?: TranscriptEntry
   sessionToken?: string
   /** Claude results: the ids of the prompts this turn answered, as the CLI echoes them. */

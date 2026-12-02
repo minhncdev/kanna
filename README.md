@@ -46,7 +46,7 @@ That's it. Kanna opens in your browser at [`localhost:3210`](http://localhost:32
 
 ## Features
 
-- **Multi-provider support** — switch between Claude, Codex (OpenAI), Cursor, Grok Build, Pi, and [Qoder](docs/qoder.md) from the chat input, with per-provider model selection and capability-specific controls
+- **Multi-provider support** — switch between Claude, Codex (OpenAI), Cursor, Grok Build, and Pi from the chat input, with per-provider model selection, reasoning effort controls, and Codex fast mode
 - **Bundled Pi agent** — the [pi coding agent](https://github.com/badlogic/pi-mono) ships as a dependency and runs in-process through the Model Registry (Settings): point it at OpenRouter, OpenAI, or any custom OpenAI-compatible endpoint, pin fave models to the picker, and use any model id with standardized reasoning efforts — no local pi installation involved
 - **Project-first sidebar** — chats grouped under projects, with live status indicators (idle, running, waiting, failed)
 - **Drag-and-drop project ordering** — reorder project groups in the sidebar with persistent ordering
@@ -72,7 +72,7 @@ Bun Server (HTTP + WS)
     ├── EventStore ─── JSONL persistence + snapshot compaction
     └── ReadModels ─── derived views (sidebar, chat, projects)
     ↕  stdio
-Claude Agent SDK / Codex App Server / cursor-agent / grok CLI / Qoder ACP (local processes)
+Claude Agent SDK / Codex App Server / cursor-agent / grok CLI (local processes)
     ↕
 Local File System (~/.kanna/data/, project dirs)
 ```
@@ -84,7 +84,6 @@ Local File System (~/.kanna/data/, project dirs)
 - [Bun](https://bun.sh) v1.3.5+
 - A working [Claude Code](https://docs.anthropic.com/en/docs/claude-code) environment
 - _(Optional)_ [Codex CLI](https://github.com/openai/codex) for Codex provider support
-- _(Optional)_ [Qoder CLI](docs/qoder.md) for native Qoder sessions (separate from Qoder Desktop history)
 
 Embedded terminal support uses Bun's native PTY APIs and currently works on macOS/Linux.
 

@@ -522,20 +522,3 @@ export function applyGrokModels(models: ReadonlyArray<GrokCliModelInfo>): boolea
   })
   return true
 }
-
-/** ACP model ids/names are opaque; no Codex effort or context assumptions. */
-export function applyQoderModels(states: ReadonlyArray<import("@agentclientprotocol/sdk").SessionModelState>): boolean {
-  const state = states[0]
-  if (!state) return false
-  const index = SERVER_PROVIDERS.findIndex((provider) => provider.id === "qoder")
-  const provider = SERVER_PROVIDERS[index]
-  if (!provider) return false
-  const models: ProviderModelOption[] = [{ id: "default", label: "CLI Default", supportsEffort: false }]
-  for (const model of state.availableModels) {
-    if (typeof model.modelId !== "string" || !model.modelId.trim() || models.some((entry) => entry.id === model.modelId)) continue
-    models.push({ id: model.modelId, label: model.name || model.modelId, supportsEffort: false })
-  }
-  if (JSON.stringify(models) === JSON.stringify(provider.models)) return false
-  SERVER_PROVIDERS.splice(index, 1, { ...provider, models })
-  return true
-}

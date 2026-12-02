@@ -126,9 +126,6 @@ export interface TerminalTailResult {
 }
 
 export type ClientCommand =
-  | { type: "project.nativeHistory.refresh"; projectId: string }
-  | { type: "nativeHistory.read"; projectId: string; nativeId: string; cursor?: string }
-  | { type: "nativeHistory.adopt"; projectId: string; nativeId: string; confirmStopped: boolean }
   | { type: "project.open"; localPath: string }
   | { type: "project.create"; localPath: string; title?: string }
   | { type: "project.rename"; projectId: string; title: string }

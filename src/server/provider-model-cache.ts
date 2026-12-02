@@ -5,7 +5,6 @@ import {
   applyCodexModels,
   applyCursorModels,
   applyGrokModels,
-  applyQoderModels,
   type ClaudeSdkModelInfo,
   type CodexAppServerModelInfo,
   type CursorCliModelInfo,
@@ -29,7 +28,6 @@ export interface ProviderModelLists {
   codex?: CodexAppServerModelInfo[]
   cursor?: CursorCliModelInfo[]
   grok?: GrokCliModelInfo[]
-  qoder?: import("@agentclientprotocol/sdk").SessionModelState[]
 }
 
 type CachedProvider = keyof ProviderModelLists
@@ -39,7 +37,6 @@ const APPLY: { [K in CachedProvider]-?: (models: NonNullable<ProviderModelLists[
   codex: applyCodexModels,
   cursor: applyCursorModels,
   grok: applyGrokModels,
-  qoder: applyQoderModels,
 }
 
 export class ProviderModelCache {
