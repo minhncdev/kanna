@@ -98,6 +98,22 @@ describe("applyIncrementalChatSnapshot", () => {
 })
 
 describe("foldChatSnapshot", () => {
+  test("runtime-only streaming updates survive incremental fold without changing durable offsets", () => {
+    const current = snapshot(0, ["prompt"])
+    const live = { _id: "live", createdAt: 1, kind: "assistant_text" as const, text: "Hello " }
+    const incoming = { ...snapshot(1, [], true), runtime: { ...current.runtime, streamingMessage: live } }
+    const first = foldChatSnapshot(current, null, incoming)!
+    expect(first.runtime.streamingMessage?.text).toBe("Hello ")
+    expect(ids(first)).toEqual(["prompt"])
+    expect(first.startIndex).toBe(0)
+    const second = foldChatSnapshot(first, null, { ...incoming, runtime: { ...incoming.runtime, streamingMessage: { ...live, text: "Hello world" } } })!
+    expect(second.runtime.streamingMessage?.text).toBe("Hello world")
+    expect(first.runtime.streamingMessage?.text).toBe("Hello ")
+    const final = foldChatSnapshot(second, null, { ...snapshot(1, [], true), messages: [{ ...live, text: "Hello world" }] })!
+    expect(final.runtime.streamingMessage).toBeUndefined()
+    expect(ids(final)).toEqual(["prompt", "live"])
+  })
+
   // The chat subscription runs this inside a React state updater, and React
   // re-runs updaters — twice under StrictMode, and again on any render it
   // retries. Every case below is therefore asserted twice against the *same*

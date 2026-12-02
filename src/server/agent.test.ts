@@ -18,13 +18,21 @@ import {
   normalizeClaudeUsageSnapshot,
   RESUME_AFTER_RESTART_MESSAGE,
 } from "./agent"
-import type { HarnessTurn } from "./harness-types"
+import type { HarnessEvent, HarnessTurn } from "./harness-types"
 import type { SubagentActivityUpdate } from "./background-tasks"
 import type { ChatAttachment, TranscriptEntry } from "../shared/types"
 import type { SessionArtifactStatus } from "./session-artifacts"
 import { timestamped } from "./transcript"
 import { createKannaToolGateway } from "./kanna-tool-gateway"
 import { runKannaToolCli } from "./kanna-tool-cli"
+
+// Keep coordinator fixtures off real title providers; title tests supply their own generator.
+function createCoordinator(args: ConstructorParameters<typeof AgentCoordinator>[0]) {
+  return new AgentCoordinator({
+    generateTitle: async () => ({ title: null, usedFallback: true, failureMessage: null }),
+    ...args,
+  })
+}
 
 async function waitFor(condition: () => boolean, timeoutMs = 2000) {
   const start = Date.now()
@@ -422,7 +430,7 @@ describe("AgentCoordinator codex integration", () => {
     }
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -494,7 +502,7 @@ describe("AgentCoordinator codex integration", () => {
     }
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -564,7 +572,7 @@ describe("AgentCoordinator codex integration", () => {
 
     const store = createFakeStore()
     const backgroundErrors: string[] = []
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -645,7 +653,7 @@ describe("AgentCoordinator codex integration", () => {
     }
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -731,7 +739,7 @@ describe("AgentCoordinator codex integration", () => {
     }
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -854,7 +862,7 @@ describe("AgentCoordinator codex integration", () => {
     }
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -947,7 +955,7 @@ describe("AgentCoordinator codex integration", () => {
     }
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -1022,7 +1030,7 @@ describe("AgentCoordinator codex integration", () => {
     }
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -1103,7 +1111,7 @@ describe("AgentCoordinator codex integration", () => {
     }
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -1173,7 +1181,7 @@ describe("AgentCoordinator codex integration", () => {
 
     const stateChanges: number[] = []
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {
         stateChanges.push(Date.now())
@@ -1244,7 +1252,7 @@ describe("AgentCoordinator codex integration", () => {
     }
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -1317,7 +1325,7 @@ describe("AgentCoordinator codex integration", () => {
     }
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -1412,7 +1420,7 @@ describe("AgentCoordinator codex integration", () => {
     }
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -1447,7 +1455,7 @@ describe("AgentCoordinator claude integration", () => {
     store.chat.provider = "claude"
     store.chat.sessionToken = "session-1"
 
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       analytics: {
         track: (eventName: string) => {
@@ -1511,7 +1519,7 @@ describe("AgentCoordinator claude integration", () => {
     const prompts: string[] = []
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async (args) => {
@@ -1591,7 +1599,7 @@ describe("AgentCoordinator claude integration", () => {
   test("a chat made a delegator restarts its Claude session, which resumes with the delegator instructions", async () => {
     const startSessionCalls: Array<{ delegator?: boolean; sessionToken: string | null }> = []
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async (args) => {
@@ -1644,7 +1652,7 @@ describe("AgentCoordinator claude integration", () => {
     const store = createFakeStore()
     let turnStartedCount = 0
     store.recordTurnStarted = async () => { turnStartedCount += 1 }
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async () => {
@@ -1708,7 +1716,7 @@ describe("AgentCoordinator claude integration", () => {
     })
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async () => ({
@@ -1751,7 +1759,7 @@ describe("AgentCoordinator claude integration", () => {
     const permissionModeCalls: boolean[] = []
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async (args) => {
@@ -1824,7 +1832,7 @@ describe("AgentCoordinator claude integration", () => {
     const fastModeCalls: boolean[] = []
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async (args) => {
@@ -1894,7 +1902,7 @@ describe("AgentCoordinator claude integration", () => {
     const fastModeCalls: boolean[] = []
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async (args) => {
@@ -1957,7 +1965,7 @@ describe("AgentCoordinator claude integration", () => {
     const events = new AsyncEventQueue<any>()
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async () => ({
@@ -2024,7 +2032,7 @@ describe("AgentCoordinator claude integration", () => {
       planMode: false,
     })
 
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async () => ({
@@ -2084,7 +2092,7 @@ describe("AgentCoordinator claude integration", () => {
     const events = new AsyncEventQueue<any>()
     const prompts: string[] = []
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async () => ({
@@ -2140,7 +2148,7 @@ describe("AgentCoordinator claude integration", () => {
       await store.removeQueuedMessage(chatId, queued.id)
       return queued
     }
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async () => ({
@@ -2182,7 +2190,7 @@ describe("AgentCoordinator claude integration", () => {
     const events = new AsyncEventQueue<any>()
     const store = createFakeStore()
 
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async () => ({
@@ -2252,7 +2260,7 @@ describe("AgentCoordinator claude integration", () => {
       planMode: false,
     })
 
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async () => ({
@@ -2322,7 +2330,7 @@ describe("AgentCoordinator claude integration", () => {
     // The source's last message when the fork was made; it has run on since.
     store.chat.pendingForkAt = "uuid-at-fork"
 
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async (args) => {
@@ -2412,7 +2420,7 @@ describe("concurrent agents notice injection", () => {
   function createTwoChatCoordinator(store: ReturnType<typeof createFakeStore>) {
     const queues: AsyncEventQueue<any>[] = []
     const prompts: string[] = []
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async () => {
@@ -2502,7 +2510,7 @@ describe("skill mentions", () => {
     })
     const queues: AsyncEventQueue<any>[] = []
     const prompts: string[] = []
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async () => {
@@ -2578,7 +2586,7 @@ describe("mid-conversation provider switch", () => {
       },
     }
 
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -2665,7 +2673,7 @@ describe("session restore on lost native session", () => {
     const events = new AsyncEventQueue<any>()
     const prompts: string[] = []
     const startSessionCalls: Array<{ sessionToken: string | null; forkSession: boolean }> = []
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       checkSessionArtifact: () => artifactStatus,
@@ -2783,7 +2791,7 @@ describe("session restore on lost native session", () => {
       },
     }
 
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -2841,7 +2849,7 @@ describe("AgentCoordinator restart resume", () => {
     }
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -2911,7 +2919,7 @@ describe("AgentCoordinator restart resume", () => {
     }
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -2951,7 +2959,7 @@ describe("AgentCoordinator restart resume", () => {
     }
 
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       codexManager: fakeCodexManager as never,
@@ -2979,7 +2987,7 @@ describe("AgentCoordinator restart resume", () => {
     store.chat.resumePending = true
     store.chat.lastModel = "opus"
 
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       checkSessionArtifact: () => "present" as SessionArtifactStatus,
@@ -3010,7 +3018,7 @@ describe("AgentCoordinator restart resume", () => {
     store.chat.provider = "claude"
     store.chat.resumePending = true
 
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async () => {
@@ -3164,7 +3172,7 @@ describe("shared display tool lifecycle", () => {
       }
       const dataDir = mkdtempSync(path.join(tmpdir(), "kanna-viz-host-"))
       const store = Object.assign(createFakeStore(), { dataDir })
-      const coordinator = new AgentCoordinator({
+      const coordinator = createCoordinator({
         store: store as never,
         onStateChange: () => {},
         codexManager: manager as never,
@@ -3207,7 +3215,7 @@ describe("shared display tool lifecycle", () => {
 describe("subagent activity", () => {
   function coordinator() {
     const store = createFakeStore()
-    return new AgentCoordinator({ store: store as never, onStateChange: () => {} })
+    return createCoordinator({ store: store as never, onStateChange: () => {} })
   }
 
   test("tracks an agent from start to stop", () => {
@@ -3391,7 +3399,7 @@ describe("subagent activity", () => {
     const stopped: string[] = []
     let report: ((update: SubagentActivityUpdate) => void) | undefined
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async (args) => {
@@ -3454,7 +3462,7 @@ describe("subagent activity", () => {
         return { provider: "grok", stream: stream(), interrupt: async () => release(), close: () => {} }
       },
     }
-    const agent = new AgentCoordinator({
+    const agent = createCoordinator({
       store: createFakeStore() as never,
       onStateChange: () => {},
       grokManager: fakeGrokManager as never,
@@ -3493,7 +3501,7 @@ describe("Kanna tools from the agent's shell", () => {
       },
     }
     const toolGateway = createKannaToolGateway({ isLive: () => true })
-    const agent = new AgentCoordinator({
+    const agent = createCoordinator({
       store: createFakeStore() as never,
       onStateChange: () => {},
       grokManager: fakeGrokManager as never,
@@ -3529,7 +3537,7 @@ describe("Kanna tools from the agent's shell", () => {
 
 describe("waiting on a subagent", () => {
   function coordinator() {
-    return new AgentCoordinator({ store: createFakeStore() as never, onStateChange: () => {} })
+    return createCoordinator({ store: createFakeStore() as never, onStateChange: () => {} })
   }
 
   test("a chat with no turn and a task still running is waiting on it", () => {
@@ -3646,7 +3654,7 @@ describe("waiting on a subagent", () => {
     let report: ((update: SubagentActivityUpdate) => void) | undefined
     const settled: string[] = []
     const store = createFakeStore()
-    const agent = new AgentCoordinator({
+    const agent = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async (args) => {
@@ -3716,7 +3724,7 @@ describe("waiting on a subagent", () => {
         return { provider: "grok", stream: stream(), interrupt: async () => release(), close: () => {} }
       },
     }
-    const agent = new AgentCoordinator({
+    const agent = createCoordinator({
       store: createFakeStore() as never,
       onStateChange: () => {},
       grokManager: fakeGrokManager as never,
@@ -3749,7 +3757,7 @@ describe("waiting on a subagent", () => {
       async stopAgents() { stopped.push("all") },
     }
     const store = createFakeStore()
-    const agent = new AgentCoordinator({ store: store as never, onStateChange: () => {}, codexManager: manager as never })
+    const agent = createCoordinator({ store: store as never, onStateChange: () => {}, codexManager: manager as never })
     const agentStarted = (id: string) => report!("chat-1", { kind: "started", id, type: "subagent", label: "audit parser", stoppable: true })
     const finishTurn = () => {
       events.push({
@@ -3886,7 +3894,7 @@ describe("a chat made a delegator, or an ordinary chat again, mid-conversation",
         dispose() {},
       }
       const store = createFakeStore()
-      const coordinator = new AgentCoordinator({
+      const coordinator = createCoordinator({
         store: store as never,
         onStateChange: () => {},
         codexManager: manager as never,
@@ -3948,7 +3956,7 @@ describe("a chat made a delegator, or an ordinary chat again, mid-conversation",
     const starts: Array<{ delegator?: boolean; sessionToken: string | null }> = []
     const interrupts: number[] = []
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async (args) => {
@@ -4004,7 +4012,7 @@ describe("a chat made a delegator, or an ordinary chat again, mid-conversation",
     const store = createFakeStore()
     let failures = 0
     ;(store as { recordTurnFailed: () => Promise<void> }).recordTurnFailed = async () => { failures += 1 }
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       startClaudeSession: async (args) => {
@@ -4091,7 +4099,7 @@ describe("disable pre-configured MCP servers", () => {
     const starts: Array<{ disablePreconfiguredMcp?: boolean; sessionToken: string | null; mcpServers: boolean }> = []
     let disable = false
     const store = createFakeStore()
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       disablePreconfiguredMcp: () => disable,
@@ -4163,7 +4171,7 @@ describe("disable pre-configured MCP servers", () => {
       close: () => {},
     })
     let disable = true
-    const coordinator = new AgentCoordinator({
+    const coordinator = createCoordinator({
       store: store as never,
       onStateChange: () => {},
       disablePreconfiguredMcp: () => disable,
@@ -4186,5 +4194,349 @@ describe("disable pre-configured MCP servers", () => {
     await waitFor(() => store.turnFinishedCount === 2)
     expect(sessionArgs).toEqual([{ disablePreconfiguredMcp: true }, { disablePreconfiguredMcp: false }])
     coordinator.dispose()
+  })
+})
+
+describe("Qoder coordinator integration", () => {
+  test("missing native image capability rejects before send, queue or archive mutation", async () => {
+    const cwd = mkdtempSync(path.join(tmpdir(), "kanna-qoder-capability-"))
+    mkdirSync(path.join(cwd, ".kanna", "uploads"), { recursive: true })
+    const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=", "base64")
+    const image: ChatAttachment = { id: "i", kind: "image", displayName: "i.png", mimeType: "image/png", size: bytes.length, absolutePath: path.join(cwd, ".kanna/uploads/i.png"), relativePath: "./.kanna/uploads/i.png", contentUrl: "/unused" }
+    writeFileSync(image.absolutePath, bytes)
+    const store = createFakeStore({ projects: [{ id: "project-1", localPath: cwd }] })
+    store.chat.provider = "qoder" as never
+    const before = JSON.stringify(store.chat)
+    const queue = new AsyncEventQueue<HarnessEvent>()
+    let interrupted = false
+    let dispatched = 0
+    const coordinator = createCoordinator({ store: store as never, onStateChange: () => {}, qoderManager: {
+      checkImageSupport: async () => { throw new Error("This Qoder CLI does not support ACP image prompts.") },
+      startTurn: async () => {
+        dispatched++
+        return { provider: "qoder", stream: queue, interrupt: async () => { interrupted = true; queue.close() }, close: () => queue.close() }
+      },
+    } as never })
+    try {
+      await expect(coordinator.send({ type: "chat.send", chatId: "chat-1", content: "keep draft", attachments: [image] })).rejects.toThrow("does not support ACP image")
+      await expect(coordinator.enqueue({ type: "message.enqueue", chatId: "chat-1", content: "keep draft", attachments: [image] })).rejects.toThrow("does not support ACP image")
+      expect(store.messages).toEqual([])
+      expect(store.queuedMessages).toEqual([])
+      expect(JSON.stringify(store.chat)).toBe(before)
+      expect(dispatched).toBe(0)
+      await coordinator.send({ type: "chat.send", chatId: "chat-1", content: "old turn" })
+      const previous = store.messages.slice()
+      await expect(coordinator.send({ type: "chat.send", chatId: "chat-1", content: "keep busy draft", attachments: [image] })).rejects.toThrow("does not support ACP image")
+      await expect(coordinator.enqueue({ type: "message.enqueue", chatId: "chat-1", content: "keep busy draft", attachments: [image] })).rejects.toThrow("does not support ACP image")
+      const queued = await store.enqueueMessage("chat-1", { content: "old queued image", attachments: [image] })
+      await expect(coordinator.steer({ type: "message.steer", chatId: "chat-1", queuedMessageId: queued.id })).rejects.toThrow("does not support ACP image")
+      expect(store.messages).toEqual(previous)
+      expect(store.queuedMessages).toEqual([queued])
+      expect(interrupted).toBe(false)
+      expect(coordinator.isBusy("chat-1")).toBe(true)
+      expect(dispatched).toBe(1)
+    } finally { await coordinator.cancel("chat-1"); coordinator.dispose(); rmSync(cwd, { recursive: true, force: true }) }
+  })
+
+  for (const delivery of ["message.enqueue", "message.enqueue-steer", "message.steer", "message.steer-dequeue", "auto-drain", "chat.send", "chat.send-busy-preflight"] as const) {
+    test(`Stop during image preflight keeps older and late ${delivery} messages queued`, async () => {
+      const cwd = mkdtempSync(path.join(tmpdir(), "kanna-qoder-stop-preflight-"))
+      mkdirSync(path.join(cwd, ".kanna", "uploads"), { recursive: true })
+      const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=", "base64")
+      const image: ChatAttachment = { id: "image", kind: "image", displayName: "pixel.png", mimeType: "image/png", size: bytes.length, absolutePath: path.join(cwd, ".kanna/uploads/pixel.png"), relativePath: "./.kanna/uploads/pixel.png", contentUrl: "/unused" }
+      writeFileSync(image.absolutePath, bytes)
+      const store = createFakeStore({ projects: [{ id: "project-1", localPath: cwd }] })
+      const queue = new AsyncEventQueue<HarnessEvent>()
+      let starts = 0, holdPreflight = false, enteredPreflight = false, imageChecks = 0
+      let release!: () => void
+      const blocked = new Promise<void>((resolve) => { release = resolve })
+      const coordinator = createCoordinator({
+        store: store as never, onStateChange: () => {},
+        generateTitle: async () => ({ title: "Stop race", usedFallback: false, failureMessage: null }),
+        qoderManager: {
+          checkImageSupport: async () => {
+            imageChecks++
+            if (holdPreflight && (delivery !== "chat.send-busy-preflight" && delivery !== "message.steer-dequeue" || imageChecks === 2)) { enteredPreflight = true; await blocked }
+          },
+          startTurn: async () => { starts++; return { provider: "qoder", stream: queue, interrupt: async () => queue.close(), close: () => queue.close() } },
+        } as never,
+      })
+      let pending: Promise<unknown> | undefined
+      try {
+        await coordinator.send({ type: "chat.send", chatId: "chat-1", provider: "qoder", content: "A" })
+        await coordinator.enqueue({ type: "message.enqueue", chatId: "chat-1", content: "B", attachments: delivery === "auto-drain" ? [image] : [] })
+        const queued = delivery.startsWith("message.steer")
+          ? await coordinator.enqueue({ type: "message.enqueue", chatId: "chat-1", content: "C", attachments: [image] })
+          : undefined
+        holdPreflight = true
+        imageChecks = 0
+        pending = delivery === "auto-drain"
+          ? (async () => {
+            queue.push({ type: "transcript", entry: timestamped({ kind: "result", subtype: "success", isError: false, durationMs: 0 }) })
+            queue.close()
+          })()
+          : queued
+          ? coordinator.steer({ type: "message.steer", chatId: "chat-1", queuedMessageId: queued.queuedMessageId })
+          : delivery.startsWith("message.enqueue")
+          ? coordinator.enqueue({ type: "message.enqueue", chatId: "chat-1", content: "C", attachments: [image], steer: delivery === "message.enqueue-steer" })
+          : coordinator.send({ type: "chat.send", chatId: "chat-1", content: "C", attachments: [image] })
+        await waitFor(() => enteredPreflight)
+        await coordinator.cancel("chat-1")
+        await waitFor(() => !coordinator.getActiveStatuses().has("chat-1") && !coordinator.isDraining("chat-1"))
+        release()
+        await pending
+        await waitFor(() => !coordinator.isBusy("chat-1"))
+        expect(starts).toBe(1)
+        expect(coordinator.isBusy("chat-1")).toBe(false)
+        expect(store.queuedMessages.map((message) => message.content)).toEqual(delivery === "auto-drain" ? ["B"] : ["B", "C"])
+        expect(store.messages.filter((entry) => entry.kind === "user_prompt").map((entry) => entry.content)).toEqual(["A"])
+      } finally {
+        release()
+        await pending?.catch(() => {})
+        await coordinator.cancel("chat-1")
+        coordinator.dispose()
+        rmSync(cwd, { recursive: true, force: true })
+      }
+    })
+  }
+
+  for (const delivery of ["drain", "steer", "late-enqueue", "late-message-enqueue", "finish-during-steer"]) {
+    test(`images reach adapter via ${delivery} with resume token; files remain text references`, async () => {
+      const cwd = mkdtempSync(path.join(tmpdir(), "kanna-qoder-coordinator-image-"))
+      mkdirSync(path.join(cwd, ".kanna", "uploads"), { recursive: true })
+      const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=", "base64")
+      const image: ChatAttachment = { id: "image", kind: "image", displayName: "pixel.png", mimeType: "image/png", size: bytes.length, absolutePath: path.join(cwd, ".kanna", "uploads", "pixel.png"), relativePath: "./.kanna/uploads/pixel.png", contentUrl: "/unused" }
+      writeFileSync(image.absolutePath, bytes)
+      const file: ChatAttachment = { ...image, id: "file", kind: "file", displayName: "notes.txt", mimeType: "text/plain", absolutePath: path.join(cwd, "notes.txt"), relativePath: "notes.txt" }
+      const attachments = [image, file]
+      const firstAttachments = delivery === "late-enqueue" ? [image] : attachments
+      const store = createFakeStore({ projects: [{ id: "project-1", localPath: cwd }] })
+      const calls: import("./qoder-acp").StartQoderTurnArgs[] = []
+      const queue = new AsyncEventQueue<HarnessEvent>()
+      let finishOnPreflight = false
+      const coordinator = createCoordinator({
+        store: store as never, onStateChange: () => {},
+        generateTitle: async () => ({ title: "Images", usedFallback: false, failureMessage: null }),
+        qoderManager: { checkImageSupport: async () => {
+          if (finishOnPreflight) {
+            finishOnPreflight = false
+            queue.push({ type: "transcript", entry: timestamped({ kind: "result", subtype: "success", isError: false, durationMs: 0 }) })
+            queue.close()
+            await waitFor(() => !coordinator.isBusy("chat-1") && !coordinator.getDrainingChatIds().has("chat-1"))
+          }
+        }, startTurn: async (args: import("./qoder-acp").StartQoderTurnArgs) => {
+          calls.push(args)
+          return { provider: "qoder", stream: calls.length === 1 ? queue : (async function* () {
+            yield { type: "transcript", entry: timestamped({ kind: "result", subtype: "success", isError: false, durationMs: 0 }) }
+          })(), interrupt: async () => { queue.close() }, close: () => { queue.close() } }
+        } } as never,
+      })
+      try {
+        await coordinator.send({ type: "chat.send", chatId: "chat-1", provider: "qoder", content: delivery === "late-enqueue" ? "" : "first", attachments: firstAttachments })
+        queue.push({ type: "session_token", sessionToken: "native-image-session" })
+        await waitFor(() => store.chat.sessionToken === "native-image-session")
+        if (delivery === "late-enqueue") {
+          const enqueue = store.enqueueMessage.bind(store)
+          store.enqueueMessage = async (chatId: string, message: unknown) => {
+            queue.push({ type: "transcript", entry: timestamped({ kind: "result", subtype: "success", isError: false, durationMs: 0 }) })
+            queue.close()
+            await waitFor(() => !coordinator.isBusy("chat-1") && !coordinator.getDrainingChatIds().has("chat-1"))
+            return enqueue(chatId, message)
+          }
+        }
+        finishOnPreflight = delivery === "late-message-enqueue"
+        const queued = delivery === "late-message-enqueue"
+          ? await coordinator.enqueue({ type: "message.enqueue", chatId: "chat-1", content: "second", attachments })
+          : await coordinator.send({ type: "chat.send", chatId: "chat-1", content: "second", attachments })
+        expect(queued.queuedMessageId).toBeDefined()
+        if (delivery === "finish-during-steer") {
+          const getProject = store.getProject.bind(store)
+          let finish = true
+          store.getProject = (id: string) => {
+            if (finish) {
+              finish = false
+              queue.push({ type: "transcript", entry: timestamped({ kind: "result", subtype: "success", isError: false, durationMs: 0 }) })
+              queue.close()
+            }
+            return getProject(id)
+          }
+        }
+        if (delivery === "steer" || delivery === "finish-during-steer") await coordinator.steer({ type: "message.steer", chatId: "chat-1", queuedMessageId: queued.queuedMessageId! })
+        else if (delivery === "drain") {
+          queue.push({ type: "transcript", entry: timestamped({ kind: "result", subtype: "success", isError: false, durationMs: 0 }) })
+          queue.close()
+        }
+        await waitFor(() => calls.length === 2 && !coordinator.getActiveStatuses().has("chat-1"))
+        expect(calls.map((args) => args.attachments)).toEqual([firstAttachments, attachments])
+        expect(calls[1].sessionToken).toBe("native-image-session")
+        expect(calls[1].content).toContain("notes.txt")
+        if (delivery === "late-enqueue") expect(calls[0].content).toContain("Please inspect the attached files.")
+        expect(calls[0].content).not.toContain("pixel.png")
+        expect(store.messages.filter((entry) => entry.kind === "user_prompt").map((entry) => entry.attachments)).toEqual([firstAttachments, attachments])
+        expect(store.queuedMessages).toEqual([])
+      } finally {
+        await coordinator.cancel("chat-1")
+        coordinator.dispose()
+        rmSync(cwd, { recursive: true, force: true })
+      }
+    })
+  }
+
+  test("rejects invalid images before native dispatch, archive changes, or queue mutation; plain files remain supported", async () => {
+    const store = createFakeStore()
+    store.chat.provider = "qoder" as never
+    let dispatched = 0
+    const coordinator = createCoordinator({
+      store: store as never, onStateChange: () => {},
+      generateTitle: async () => ({ title: "Files", usedFallback: false, failureMessage: null }),
+      qoderManager: { checkImageSupport: async () => {}, startTurn: async () => {
+        dispatched++
+        return { provider: "qoder", stream: (async function* () {})(), interrupt: async () => {}, close: () => {} }
+      } } as never,
+    })
+    const file: ChatAttachment = { id: "file", kind: "file", displayName: "notes.txt", mimeType: "text/plain", size: 5, absolutePath: "/empty/notes.txt", relativePath: "notes.txt", contentUrl: "/attachments/file" }
+    for (const attachment of [
+      { ...file, kind: "image" as const },
+      { ...file, mimeType: "image/png" },
+      { ...file, displayName: "photo.PNG" },
+    ]) {
+      const before = JSON.stringify(store.chat)
+      await expect(coordinator.send({ type: "chat.send", chatId: "chat-1", content: "keep draft", attachments: [attachment] })).rejects.toThrow("Qoder image")
+      await expect(coordinator.enqueue({ type: "message.enqueue", chatId: "chat-1", content: "keep draft", attachments: [attachment] })).rejects.toThrow("Qoder image")
+      expect(JSON.stringify(store.chat)).toBe(before)
+      expect(store.messages).toEqual([])
+      expect(store.queuedMessages).toEqual([])
+      expect(dispatched).toBe(0)
+    }
+    await coordinator.send({ type: "chat.send", chatId: "chat-1", content: "plain file", attachments: [file] })
+    expect(dispatched).toBe(1)
+    await waitFor(() => !coordinator.getActiveStatuses().has("chat-1"))
+  })
+
+  test("live prefix updates runtime without durable rows; completion and cancel each persist text once", async () => {
+    for (const cancel of [false, true]) {
+      const store = createFakeStore()
+      const queue = new AsyncEventQueue<HarnessEvent>()
+      const coordinator = createCoordinator({
+        store: store as never, onStateChange: () => {},
+        generateTitle: async () => ({ title: "Streaming", usedFallback: false, failureMessage: null }),
+        qoderManager: { checkImageSupport: async () => {}, startTurn: async () => ({ provider: "qoder", stream: queue, interrupt: async () => { queue.close() }, close: () => { queue.close() } }) } as never,
+      })
+      await coordinator.send({ type: "chat.send", chatId: "chat-1", provider: "qoder", content: "tiny" })
+      const first = { _id: "live-text", createdAt: 1, kind: "assistant_text" as const, text: "Hello " }
+      queue.push({ type: "streaming_text", entry: first })
+      await waitFor(() => coordinator.getStreamingMessage("chat-1")?.text === "Hello ")
+      expect(store.messages.filter((entry) => entry.kind === "assistant_text")).toHaveLength(0)
+      const complete = { ...first, text: "Hello world" }
+      queue.push({ type: "streaming_text", entry: complete })
+      await waitFor(() => coordinator.getStreamingMessage("chat-1")?.text === "Hello world")
+      expect(first.text).toBe("Hello ")
+      if (cancel) await coordinator.cancel("chat-1")
+      else {
+        queue.push({ type: "transcript", entry: complete })
+        queue.push({ type: "transcript", entry: timestamped({ kind: "result", subtype: "success", isError: false, durationMs: 1 }) })
+        queue.close()
+        await waitFor(() => store.turnFinishedCount === 1)
+      }
+      expect(coordinator.getStreamingMessage("chat-1")).toBeUndefined()
+      expect(store.messages.filter((entry) => entry.kind === "assistant_text")).toEqual([complete])
+      await waitFor(() => !coordinator.getActiveStatuses().has("chat-1"))
+    }
+  })
+
+  test("unreadable images reject before busy sends or steering cancel the active turn or drop the queue", async () => {
+    const store = createFakeStore()
+    const queue = new AsyncEventQueue<HarnessEvent>()
+    let interrupted = false
+    const coordinator = createCoordinator({
+      store: store as never, onStateChange: () => {},
+      generateTitle: async () => ({ title: "Images", usedFallback: false, failureMessage: null }),
+      qoderManager: { checkImageSupport: async () => {}, startTurn: async () => ({ provider: "qoder", stream: queue,
+        interrupt: async () => { interrupted = true; queue.close() }, close: () => { queue.close() },
+      }) } as never,
+    })
+    await coordinator.send({ type: "chat.send", chatId: "chat-1", provider: "qoder", content: "tiny" })
+    const attachments: ChatAttachment[] = [{ id: "image", kind: "image", displayName: "photo.png", mimeType: "image/png", size: 1, absolutePath: "/empty/photo.png", relativePath: "photo.png", contentUrl: "/attachments/image" }]
+    try {
+      const before = store.messages.slice()
+      await expect(coordinator.send({ type: "chat.send", chatId: "chat-1", content: "keep", attachments })).rejects.toThrow("Qoder image")
+      expect(store.queuedMessages).toEqual([])
+      // A queue written by an older client must remain recoverable too.
+      const queued = await store.enqueueMessage("chat-1", { content: "keep", attachments })
+      await expect(coordinator.steer({ type: "message.steer", chatId: "chat-1", queuedMessageId: queued.id })).rejects.toThrow("Qoder image")
+      expect(interrupted).toBe(false)
+      expect(store.queuedMessages).toEqual([queued])
+      expect(store.messages).toEqual(before)
+    } finally { await coordinator.cancel("chat-1") }
+  })
+
+  test("rejects Qoder fork before creating a contextless chat", async () => {
+    const store = createFakeStore()
+    store.chat.provider = "qoder" as never
+    store.chat.sessionToken = "native-session"
+    const coordinator = createCoordinator({ store: store as never, onStateChange: () => {} })
+    await expect(coordinator.forkChat("chat-1")).rejects.toThrow("Qoder session forking is not supported.")
+  })
+
+  test("dispatches native turns without Codex options and persists resume token", async () => {
+    const store = createFakeStore()
+    const calls: import("./qoder-acp").StartQoderTurnArgs[] = []
+    const coordinator = createCoordinator({
+      store: store as never, onStateChange: () => {},
+      generateTitle: async () => ({ title: "Qoder test", usedFallback: false, failureMessage: null }),
+      qoderManager: {
+        checkImageSupport: async () => {},
+        async startTurn(args: import("./qoder-acp").StartQoderTurnArgs): Promise<HarnessTurn> {
+          calls.push(args)
+          return { provider: "qoder", stream: (async function* () {
+            yield { type: "session_token" as const, sessionToken: "native-session" }
+            yield { type: "transcript" as const, entry: timestamped({ kind: "system_init", provider: "qoder", model: "auto", tools: [], agents: [], slashCommands: [], mcpServers: [] }) }
+            yield { type: "transcript" as const, entry: timestamped({ kind: "result", subtype: "success", isError: false, result: "OK", durationMs: 1 }) }
+          })(), interrupt: async () => {}, close: () => {} }
+        },
+      } as never,
+    })
+    await coordinator.send({ type: "chat.send", chatId: "chat-1", provider: "qoder", content: "tiny", effort: "xhigh", planMode: true })
+    await waitFor(() => store.turnFinishedCount === 1)
+    expect(store.chat.provider as string).toBe("qoder")
+    expect(store.chat.sessionToken).toBe("native-session")
+    expect(calls[0]).toMatchObject({ cwd: "/tmp/project", model: "default", sessionToken: null })
+    expect(calls[0]).not.toHaveProperty("effort")
+    expect(calls[0]).not.toHaveProperty("planMode")
+    expect(store.chat.planMode).toBe(false)
+    await coordinator.send({ type: "chat.send", chatId: "chat-1", content: "next" })
+    await waitFor(() => store.turnFinishedCount === 2)
+    expect(calls[1].sessionToken).toBe("native-session")
+  })
+
+  test("existing pending-tool UI replies directly; cancel resolves pending native request", async () => {
+    const store = createFakeStore()
+    const replies: unknown[] = []
+    const coordinator = createCoordinator({
+      store: store as never, onStateChange: () => {},
+      generateTitle: async () => ({ title: "Permission test", usedFallback: false, failureMessage: null }),
+      qoderManager: {
+        checkImageSupport: async () => {},
+        async startTurn(args: import("./qoder-acp").StartQoderTurnArgs): Promise<HarnessTurn> {
+          return { provider: "qoder", stream: (async function* () {
+            yield { type: "transcript" as const, entry: timestamped({ kind: "system_init", provider: "qoder", model: "auto", tools: [], agents: [], slashCommands: [], mcpServers: [] }) }
+            for (const id of ["permission-1", "permission-2"]) {
+              const tool = { kind: "tool" as const, toolKind: "ask_user_question" as const, toolName: "AskUserQuestion", toolId: id, input: { questions: [{ id: "permission", question: "Allow once?", options: [{ label: "Reject" }] }] } }
+              yield { type: "transcript" as const, entry: timestamped({ kind: "tool_call", tool }) }
+              replies.push(await args.onToolRequest!({ tool }))
+            }
+          })(), interrupt: async () => {}, close: () => {} }
+        },
+      } as never,
+    })
+    await coordinator.send({ type: "chat.send", chatId: "chat-1", provider: "qoder", content: "tiny" })
+    await waitFor(() => coordinator.getPendingTool("chat-1")?.toolUseId === "permission-1")
+    await coordinator.respondTool({ type: "chat.respondTool", chatId: "chat-1", toolUseId: "permission-1", result: { answers: { permission: ["Reject"] } } })
+    await waitFor(() => coordinator.getPendingTool("chat-1")?.toolUseId === "permission-2")
+    await coordinator.cancel("chat-1")
+    await waitFor(() => replies.length === 2)
+    expect(replies[0]).toEqual({ answers: { permission: ["Reject"] } })
+    expect(replies[1]).toMatchObject({ discarded: true })
+    expect(coordinator.getPendingTool("chat-1")).toBeNull()
   })
 })

@@ -80,6 +80,7 @@ function persistSidebarWidth(width: number) {
 }
 
 interface KannaSidebarProps {
+  onRefreshNativeHistories?: (projectId: string) => Promise<string[]>
   activeChatId: string | null
   connectionStatus: SocketStatus
   connectionHealth: ConnectionHealth
@@ -355,6 +356,7 @@ function KannaSidebarImpl({
   onOpenExternalPath,
   onLoadTouchedFiles,
   onLoadPreview,
+  onRefreshNativeHistories,
   onSetupGit,
   onRenameProject,
   onHideProject,
@@ -398,6 +400,17 @@ function KannaSidebarImpl({
     [allProjectsData, focusedProjectGroup]
   )
   const navigate = useNavigate()
+  const [nativeRefreshMessage, setNativeRefreshMessage] = useState("")
+  const [nativeRefreshing, setNativeRefreshing] = useState(false)
+  const refreshNative = async () => {
+    const projectId = focusedProjectGroup?.groupKey ?? currentProjectId
+    if (!projectId || !onRefreshNativeHistories) return
+    setNativeRefreshing(true)
+    setNativeRefreshMessage("")
+    try { setNativeRefreshMessage((await onRefreshNativeHistories(projectId)).join(" ") || "Native histories refreshed.") }
+    catch (error) { setNativeRefreshMessage(error instanceof Error ? error.message : "Native history refresh failed.") }
+    finally { setNativeRefreshing(false) }
+  }
   const isStandalone = useIsStandalone()
   const { pageMotionRef, skipFocusMotionRef, captureOutgoing } = useFocusMotion(focusedProjectGroup !== null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -958,7 +971,7 @@ function KannaSidebarImpl({
         ref={sidebarCardRef}
         data-sidebar="open"
         className={cn(
-          "fixed inset-0 z-50 bg-background dark:bg-card flex flex-col h-[100dvh] select-none",
+          "relative z-50 bg-background dark:bg-card flex w-full min-h-0 flex-col h-full select-none",
           // Against the window's top, left and bottom edges, with nothing
           // between them and the contents. Its one border is the divider
           // against the chat.
@@ -1268,6 +1281,10 @@ function KannaSidebarImpl({
               <p className="text-sm text-slate-400 p-2 mt-6 text-center">No conversations yet</p>
             ) : null}
 
+            {(focusedProjectGroup || currentProjectId) && onRefreshNativeHistories ? <div className="px-2 py-1">
+              <Button variant="ghost" size="sm" disabled={nativeRefreshing} onClick={() => void refreshNative()} className="text-xs focus-visible:underline">{nativeRefreshing ? "Refreshing native histories…" : "Refresh native histories"}</Button>
+              {nativeRefreshMessage ? <p role="status" className="px-2 text-xs text-muted-foreground">{nativeRefreshMessage}</p> : null}
+            </div> : null}
             {/* A channel that is open is its chats, as the Chats view shows them. */}
             {newSidebarEnabled && (sidebarView === "recents" || (sidebarView === "channels" && focusedProjectGroup)) ? (
               <ThreadSections

@@ -26,6 +26,9 @@ function sameRuntime(left: ChatSnapshot["runtime"] | null | undefined, right: Ch
     && left.planMode === right.planMode
     && left.autoPlan === right.autoPlan
     && left.sessionToken === right.sessionToken
+    && JSON.stringify(left.nativeHistory) === JSON.stringify(right.nativeHistory)
+    && left.streamingMessage?._id === right.streamingMessage?._id
+    && left.streamingMessage?.text === right.streamingMessage?.text
     && sameSubagents(left.subagents, right.subagents)
 }
 

@@ -54,6 +54,7 @@ const CLI_BINARIES: Record<Exclude<AuthServiceId, "openrouter">, string> = {
   codex: "codex",
   cursor: "cursor-agent",
   grok: "grok",
+  qoder: "qoder",
   gh: "gh",
 }
 
@@ -144,6 +145,27 @@ export function parseClaudeAuthStatus(stdout: string): ClaudeAuthStatusParsed | 
   } catch {
     return null
   }
+}
+
+/** Status intentionally drops account fields; the native CLI owns credentials. */
+export function parseQoderStatus(stdout: string): boolean | null {
+  try {
+    const value = JSON.parse(stdout)
+    return typeof value?.logged_in === "boolean" ? value.logged_in : null
+  } catch {
+    return null
+  }
+}
+
+export function parseQoderLogin(text: string): string | null {
+  for (const match of text.matchAll(/(https:\/\/[^\s\x07\x1b<>"']+)(?=[\s\x07\x1b<>"'])/g)) {
+    const candidate = match[1]!
+    try {
+      const url = new URL(candidate.replace(/[.,)]+$/, ""))
+      if ((url.hostname === "qoder.com" || url.hostname.endsWith(".qoder.com")) && !url.username && !url.password) return url.href
+    } catch { /* Incomplete streamed URL. */ }
+  }
+  return null
 }
 
 export interface CursorStatusParsed {
@@ -429,7 +451,7 @@ export class ProviderAuthManager {
     } catch (error) {
       patch = {
         authStatus: "error",
-        statusDetail: error instanceof Error ? error.message : String(error),
+        statusDetail: service === "qoder" ? "Could not read Qoder CLI status. Run qoder status --output json." : error instanceof Error ? error.message : String(error),
       }
     }
     if (this.probeSeq.get(service) !== seq) return
@@ -439,7 +461,7 @@ export class ProviderAuthManager {
   /** The binary the card probes and updates: the same `claude` turns run (claude-executable.ts). */
   private cliPath(service: Exclude<AuthServiceId, "openrouter">): string | null {
     const override = service === "claude" ? claudeExecutableOverride() : null
-    return override ?? this.resolvePath(CLI_BINARIES[service])
+    return override ?? this.resolvePath(CLI_BINARIES[service]) ?? (service === "qoder" ? this.resolvePath("qodercli") : null)
   }
 
   private async probeCliService(service: Exclude<AuthServiceId, "openrouter">): Promise<Partial<AuthServiceSnapshot>> {
@@ -462,6 +484,7 @@ export class ProviderAuthManager {
       : service === "codex" ? parseCodexVersion(versionOutput)
       : service === "cursor" ? parseCursorVersion(versionResult.stdout)
       : service === "grok" ? parseGrokVersion(versionOutput)
+      : service === "qoder" ? /(\d+\.\d+\.\d+)/.exec(versionOutput)?.[1] ?? null
       : parseGhVersion(versionOutput)
 
     let authStatus: AuthServiceSnapshot["authStatus"] = "signed_out"
@@ -508,6 +531,11 @@ export class ProviderAuthManager {
       const parsed = parseCursorStatus(`${result.stdout}\n${result.stderr}`)
       authStatus = parsed.loggedIn && result.code === 0 ? "signed_in" : "signed_out"
       account = parsed.loggedIn ? parsed.account : null
+    } else if (service === "qoder") {
+      const result = await this.deps.exec([binaryPath, "status", "--output", "json"], { timeoutMs: 20_000 })
+      const parsed = parseQoderStatus(result.stdout)
+      authStatus = result.code !== 0 || parsed === null ? "error" : parsed ? "signed_in" : "signed_out"
+      statusDetail = authStatus === "error" ? "Could not read Qoder CLI status. Run qoder status --output json." : null
     } else if (service === "grok") {
       const result = await this.deps.exec([binaryPath, "models"], { timeoutMs: 20_000 })
       const parsed = parseGrokAuthStatus(`${result.stdout}\n${result.stderr}`)
@@ -609,6 +637,7 @@ export class ProviderAuthManager {
       }
       // Re-resolve the binary (fresh — the install may have added it to PATH).
       this.commandPaths.delete(CLI_BINARIES[service])
+      if (service === "qoder") this.commandPaths.delete("qodercli")
       this.lastVersionCheckAt = null
       this.deps.trackEvent?.("auth_cli_install_succeeded", { service })
       // Stay "installing" until the probe has read the new version. The probe
@@ -625,7 +654,7 @@ export class ProviderAuthManager {
       this.patchService(service, { installState: stale ? "error" : "idle", installError: stale })
       void this.checkLatestVersions().catch(() => undefined)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = service === "qoder" ? "Qoder install or update failed. Check the CLI in a terminal." : error instanceof Error ? error.message : String(error)
       this.patchService(service, { installState: "error", installError: message })
       this.deps.trackEvent?.("auth_cli_install_failed", { service })
     }
@@ -670,6 +699,11 @@ export class ProviderAuthManager {
       const existing = this.resolvePath(CLI_BINARIES.cursor)
       if (existing) return `${shellQuote(existing)} update`
       return "curl https://cursor.com/install -fsS | bash"
+    }
+    if (service === "qoder") {
+      const existing = this.cliPath("qoder")
+      if (existing) return `${shellQuote(existing)} update`
+      return "curl -fsSL https://qoder.com/install | bash"
     }
     if (service === "grok") {
       const existing = this.resolvePath(CLI_BINARIES.grok)
@@ -749,11 +783,12 @@ export class ProviderAuthManager {
       : service === "codex" ? this.runCodexLogin(flow)
       : service === "cursor" ? this.runCursorLogin(flow)
       : service === "grok" ? this.runGrokLogin(flow)
+      : service === "qoder" ? this.runQoderLogin(flow)
       : this.runClaudeLogin(flow)
 
     void run.catch((error) => {
       if (flow.cancelled || this.flows.get(service) !== flow) return
-      this.failFlow(flow, error instanceof Error ? error.message : String(error), null)
+      this.failFlow(flow, service === "qoder" ? "Qoder sign-in failed. Run qoder login in a terminal." : error instanceof Error ? error.message : String(error), null)
     })
   }
 
@@ -1069,6 +1104,29 @@ export class ProviderAuthManager {
       `Grok sign-in failed: ${truncateOutput(stripAnsi(flow.transcript)) || `exit code ${exitCode}`}`,
       "Device-code login prints a URL (and sometimes a code). Open it, approve, and wait for this card to finish.",
     )
+  }
+
+  private async runQoderLogin(flow: LoginFlowRuntime) {
+    const binary = this.cliPath("qoder")
+    if (!binary) throw new Error("Qoder CLI is not installed.")
+    const child = this.deps.spawnStreaming([binary, "login"], { env: { NO_OPEN_BROWSER: "1", BROWSER: "echo" } })
+    flow.child = child
+    let buffer = ""
+    child.onOutput((chunk) => {
+      if (flow.cancelled || this.flows.get("qoder") !== flow) return
+      buffer = (buffer + chunk).slice(-16_384)
+      const url = parseQoderLogin(stripAnsi(buffer))
+      if (url && this.services.get("qoder")!.login.phase === "starting") {
+        this.setLogin("qoder", {
+          phase: "waiting_for_approval", verificationUrl: url, userCode: null,
+          startedAt: this.now(), expiresAt: null,
+        })
+      }
+    })
+    const code = await child.exited
+    if (flow.cancelled) return
+    if (code === 0) await this.finishLogin(flow)
+    else this.failFlow(flow, "Qoder sign-in failed.", "Run qoder login in a terminal, then check status again.")
   }
 
   private async runCursorLogin(flow: LoginFlowRuntime) {

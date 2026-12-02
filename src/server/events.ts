@@ -36,6 +36,7 @@ export interface ChatReadAnchor {
 }
 
 export interface ChatRecord {
+  nativeHistory?: import("../shared/native-history").NativeHistorySummary
   id: string
   projectId: string
   title: string
@@ -304,6 +305,7 @@ export type ChatEvent =
   | {
       v: 2
       type: "chat_created"
+      nativeHistory?: import("../shared/native-history").NativeHistorySummary
       timestamp: number
       chatId: string
       projectId: string

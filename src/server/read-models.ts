@@ -84,8 +84,8 @@ function canForkChat(
   drainingChatIds: Set<string>,
 ) {
   if (!chat.provider) return false
-  // Cursor has no fork/branch primitive, so forking would silently start a fresh session.
-  if (chat.provider === "cursor") return false
+  // These adapters cannot fork native sessions; a fresh session would lose context.
+  if (chat.provider === "cursor" || chat.provider === "qoder") return false
   if (!chat.sessionToken && !chat.pendingForkSessionToken) return false
   // A chat with a turn in flight forks from its last completed turn, so it
   // needs one: a chat still inside its very first turn has no branch point.
@@ -223,6 +223,7 @@ export function deriveSidebarData(
     projectsWithoutRepo?: ReadonlySet<string>
     /** Icon URL per project path, from `ProjectIcons.getUrls()`. */
     projectIcons?: ReadonlyMap<string, string>
+    nativeHistories?: ReadonlyMap<string, import("../shared/native-history").NativeHistorySummary[]>
   }
 ): SidebarData {
   const nowMs = options?.nowMs ?? Date.now()
@@ -317,7 +318,13 @@ export function deriveSidebarData(
   const projectGroups: SidebarProjectGroup[] = projects.map((project) => {
     const repoLabel = options?.repoLabels?.get(project.id)
     const iconUrl = options?.projectIcons?.get(project.localPath)
-    const chats = toSidebarChatRows(project, chatsByProjectId.get(project.id) ?? [])
+    const chats: import("../shared/types").SidebarChatRow[] = toSidebarChatRows(project, chatsByProjectId.get(project.id) ?? [])
+    for (const native of options?.nativeHistories?.get(project.id) ?? []) chats.push({
+      _id: native.id, chatId: native.id, _creationTime: native.createdAt, title: native.title, status: "idle", unread: false,
+      localPath: project.localPath, provider: native.provider, lastMessageAt: native.updatedAt,
+      hasAutomation: false, hidden: false, nativeHistory: native,
+    })
+    chats.sort((a, b) => (b.lastMessageAt ?? b._creationTime) - (a.lastMessageAt ?? a._creationTime))
     const archivedChats = toSidebarChatRows(project, archivedChatsByProjectId.get(project.id) ?? [])
     // The lists a project shows leave hidden chats out; `chats` keeps them for lookups.
     const listedChats = chats.filter((chat) => !chat.hidden)
@@ -463,7 +470,8 @@ export function deriveChatSnapshot(
   getMessages: (chatId: string, options: { status: KannaStatus }) => Pick<ChatSnapshot, "messages" | "startIndex" | "readAnchor"> & { outline?: TranscriptOutlineEntry[]; forkEntryCount?: number; turnFolds?: ChatTurnFolds },
   subagents?: readonly SubagentActivity[],
   /** What the chat is waiting on, when it is. See `WaitingOn`. */
-  waitingOn?: WaitingOn
+  waitingOn?: WaitingOn,
+  streamingMessage?: ChatRuntime["streamingMessage"]
 ): ChatSnapshot | null {
   const chat = state.chatsById.get(chatId)
   if (!chat || chat.deletedAt) return null
@@ -486,6 +494,7 @@ export function deriveChatSnapshot(
     && !turnGoing
     && (state.queuedMessagesByChatId.get(chat.id)?.length ?? 0) > 0
   const runtime: ChatRuntime = {
+    ...(streamingMessage ? { streamingMessage } : {}),
     chatId: chat.id,
     projectId: project.id,
     localPath: project.localPath,
@@ -498,6 +507,7 @@ export function deriveChatSnapshot(
     planMode: chat.planMode,
     autoPlan: chat.autoPlan,
     sessionToken: chat.sessionToken,
+    ...(chat.nativeHistory ? { nativeHistory: chat.nativeHistory } : {}),
     ...(chat.parentChatId ? { parentChatId: chat.parentChatId } : {}),
     ...(chat.parentChatId && chat.adopted ? { adopted: true as const } : {}),
     ...(chat.hidden ? { hidden: true as const } : {}),

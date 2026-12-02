@@ -580,7 +580,7 @@ function staticProviderSnapshot(provider: AgentProvider): ProviderUsageSnapshot 
     plan: null,
     windows: [],
     credits: null,
-    detail: "Usage limits for Cursor are not available yet.",
+    detail: `Usage limits for ${provider === "qoder" ? "Qoder" : "Cursor"} are not available yet.`,
     updatedAt: null,
   }
 }
@@ -589,7 +589,7 @@ function staticProviderSnapshot(provider: AgentProvider): ProviderUsageSnapshot 
 // Manager
 // ---------------------------------------------------------------------------
 
-const PROVIDER_ORDER: AgentProvider[] = ["claude", "codex", "cursor", "grok", "pi"]
+const PROVIDER_ORDER: AgentProvider[] = ["claude", "codex", "cursor", "grok", "pi", "qoder"]
 
 /** Non-forced refreshes within this window reuse the last read (probes are pricey). */
 const REFRESH_TTL_MS = 60_000

@@ -804,10 +804,11 @@ export class EventStore {
           createdAt: event.timestamp,
           updatedAt: event.timestamp,
           unread: false,
-          provider: null,
+          provider: event.nativeHistory?.provider ?? null,
           planMode: false,
           autoPlan: false,
-          sessionToken: null,
+          sessionToken: event.nativeHistory?.sessionId ?? null,
+          ...(event.nativeHistory ? { nativeHistory: event.nativeHistory, lastModel: event.nativeHistory.model, lastMessageAt: event.nativeHistory.updatedAt, hasMessages: true } : {}),
           pendingForkSessionToken: null,
           hasMessages: false,
           lastTurnOutcome: null,
@@ -1530,6 +1531,27 @@ export class EventStore {
     }
     await this.append(this.chatsLogPath, event)
     return this.state.chatsById.get(chatId)!
+  }
+
+  /** Atomic mapping only. Native transcript stays in its provider's store. */
+  async adoptNativeHistory(projectId: string, native: import("../shared/native-history").NativeHistorySummary) {
+    const project = this.state.projectsById.get(projectId)
+    if (!project || project.deletedAt) throw new Error("Project not found")
+    const event: ChatEvent = { v: STORE_VERSION, type: "chat_created", timestamp: native.createdAt,
+      chatId: crypto.randomUUID(), projectId, title: native.title, nativeHistory: native }
+    let adopted: ChatRecord | undefined
+    await this.enqueueWrite(async () => {
+      const existing = [...this.state.chatsById.values()].find((chat) => chat.nativeHistory?.id === native.id)
+      if (existing) {
+        if (existing.deletedAt) throw new Error("Native conversation was already adopted and deleted. Restore its Kanna mapping instead of creating another owner.")
+        adopted = existing
+        return
+      }
+      await appendFile(this.chatsLogPath, `${JSON.stringify(event)}\n`, "utf8")
+      this.applyEvent(event)
+      adopted = this.state.chatsById.get(event.chatId)!
+    })
+    return adopted!
   }
 
   /**
@@ -2462,6 +2484,7 @@ export class EventStore {
 
   async setSessionToken(chatId: string, sessionToken: string | null) {
     const chat = this.requireChat(chatId)
+    if (chat.nativeHistory && sessionToken !== chat.nativeHistory.sessionId) throw new Error("Native session identity changed. Refusing to replace its original session token.")
     if (chat.sessionToken === sessionToken) return
     const event: TurnEvent = {
       v: STORE_VERSION,

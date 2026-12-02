@@ -197,10 +197,10 @@ export function useChatSession({ socket, chatId, fallbackProviders }: {
   // hydrates only the new ones (see `processTranscriptMessages`).
   const previousMessagesRef = useRef<HydratedTranscriptMessage[] | null>(null)
   const messages = useMemo(() => {
-    const next = processTranscriptMessages(transcriptEntries, previousMessagesRef.current)
+    const next = processTranscriptMessages(transcriptEntries, previousMessagesRef.current, snapshot?.runtime.streamingMessage)
     previousMessagesRef.current = next
     return next
-  }, [transcriptEntries])
+  }, [transcriptEntries, snapshot?.runtime.streamingMessage])
   const previousPrompt = useMemo(() => getPreviousPrompt(messages), [messages])
   const latestToolIds = useMemo(() => getLatestToolIds(messages), [messages])
 

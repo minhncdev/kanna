@@ -28,6 +28,8 @@ const SettingsPage = lazy(() => import("./SettingsPage").then((m) => ({ default:
 const WorkflowsGalleryPage = lazy(() => import("./WorkflowsGalleryPage").then((m) => ({ default: m.WorkflowsGalleryPage })))
 import { TerminalPage } from "./TerminalPage"
 import { useKannaState } from "./useKannaState"
+import { useWebPushChat } from "./useWebPushChat"
+import { isWebPushEnabled } from "../lib/webPush"
 import { useMigrateChannelPins } from "./useMigrateChannelPins"
 import { useSidebarStore } from "../stores/sidebarStore"
 import type { AppSettingsSnapshot } from "../../shared/types"
@@ -79,7 +81,7 @@ function PasswordScreen({
   }
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-6 py-10">
+    <div className="kanna-app-shell flex min-h-[100dvh] items-center justify-center overflow-auto bg-background px-6 py-10">
       <Card className="w-full max-w-md rounded-3xl border border-border bg-card shadow-sm">
         <CardHeader className="flex flex-col p-2 space-y-3 px-6 pt-6 pb-5 pl-[28px]">
           <div className="flex items-center gap-3">
@@ -218,6 +220,7 @@ function KannaLayout() {
   const navigate = useNavigate()
   const params = useParams()
   const state = useKannaState(params.chatId ?? null)
+  useWebPushChat(params.chatId ?? null, state.chatSnapshot?.runtime.chatId === params.chatId && !state.isProcessing)
 
   // Feed the provider-auth store for the app's lifetime: sign-in state powers
   // the settings/new-chat auth cards, the harness picker's "Sign In" pills,
@@ -375,6 +378,7 @@ function KannaLayout() {
       onSetupGit={handleSidebarSetupGit}
       onLoadTouchedFiles={handleLoadTouchedFiles}
       onLoadPreview={handleLoadPreview}
+      onRefreshNativeHistories={state.refreshNativeHistories}
       onRenameProject={handleSidebarRenameProject}
       onHideProject={handleSidebarHideProject}
       onReorderProjectGroups={handleSidebarReorderProjectGroups}
@@ -458,6 +462,7 @@ function KannaLayout() {
 
       if (!shouldShowChatNotificationPopup(appSettings, popupPreference)) return
       for (const event of getChatNotificationEvents(previousStore.data, store.data)) {
+        if (isWebPushEnabled() && event.message === null) continue
         void resolveChatNotificationMessage(event).then((message) => {
           showChatBrowserNotification({
             ...event,
@@ -483,7 +488,7 @@ function KannaLayout() {
 
   return (
     <ChatMenuCommandsProvider value={chatMenuCommands}>
-    <div className="flex h-[100dvh] min-h-[100dvh] overflow-hidden">
+    <div className="kanna-app-shell flex h-[100dvh] min-h-[100dvh] overflow-hidden">
       {sidebarElement}
       <Outlet context={state} />
       <SetupWizard />
@@ -509,7 +514,7 @@ export function App() {
 
   if (auth.state.status === "checking") {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-background text-sm text-muted-foreground">
+      <div className="kanna-app-shell flex min-h-[100dvh] items-center justify-center bg-background text-sm text-muted-foreground">
         Checking session…
       </div>
     )

@@ -63,6 +63,7 @@ interface AppSettingsFile {
     cursor?: ProviderPreferenceInput
     grok?: ProviderPreferenceInput
     pi?: ProviderPreferenceInput
+    qoder?: ProviderPreferenceInput
   }
   newSidebarEnabled?: unknown
   projectIconsInChats?: unknown
@@ -162,7 +163,7 @@ function normalizePaneVisibilityScope(value: unknown): PaneVisibilityScope {
 }
 
 function normalizeDefaultProvider(value: unknown): DefaultProviderPreference {
-  return value === "claude" || value === "codex" || value === "cursor" || value === "grok" || value === "pi" || value === "last_used"
+  return value === "claude" || value === "codex" || value === "cursor" || value === "grok" || value === "pi" || value === "qoder" || value === "last_used"
     ? value
     : "last_used"
 }

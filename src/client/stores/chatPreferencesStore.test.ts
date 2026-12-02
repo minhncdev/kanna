@@ -110,6 +110,7 @@ describe("migrateChatPreferencesState", () => {
           planMode: false,
           autoPlan: false,
         },
+        qoder: { model: "default", modelOptions: {}, planMode: false, autoPlan: false },
         pi: {
           model: "~anthropic/claude-fable-latest",
           modelOptions: { reasoningEffort: "medium" },
@@ -672,5 +673,16 @@ describe("applyNextRun", () => {
     store.applyNextRun("chat-1", { provider: "claude", effort: "low", planMode: false, autoPlan: false, setAt: 200 }, "claude")
     expect(useChatPreferencesStore.getState().chatStates["chat-1"]).toMatchObject({ provider: "claude", modelOptions: { reasoningEffort: "low" } })
     expect(useChatPreferencesStore.getState().pendingProviderSwitches["chat-1"]).toBeUndefined()
+  })
+})
+
+describe("Qoder preferences", () => {
+  test("normalizes native model while stripping unsupported effort, mode and fast flags", async () => {
+    const { normalizeProviderPreference, mergeProviderDefaultsPatch, createDefaultProviderDefaults } = await import("../../shared/provider-preferences")
+    const qoder = normalizeProviderPreference("qoder", { model: " native/model ", modelOptions: { reasoningEffort: "xhigh", fastMode: true }, planMode: true, autoPlan: true })
+    expect(qoder).toEqual({ model: "native/model", modelOptions: {}, planMode: false, autoPlan: false })
+    const merged = mergeProviderDefaultsPatch(createDefaultProviderDefaults(), { qoder: { model: "native/model" } })
+    expect(merged.qoder.model).toBe("native/model")
+    expect(merged.claude.model).toBe(createDefaultProviderDefaults().claude.model)
   })
 })

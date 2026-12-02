@@ -169,8 +169,8 @@ export const SETTINGS_ROWS = defineRows({
   disablePreconfiguredMcp: {
     sectionId: "general",
     title: "Disable Pre-configured MCP Servers",
-    description: "Claude and Codex start without the MCP servers you set up outside Kanna: config files, plugins, claude.ai connectors and Codex apps. Kanna's own tools stay available. Applies to new turns. Cursor and Grok always load theirs.",
-    keywords: ["mcp", "mcp servers", "connectors", "claude.ai", "plugins", "tools", "strict", "mcp.json", "config.toml", "codex", "claude"],
+    description: "Claude and Codex start without the MCP servers you set up outside Kanna: config files, plugins, claude.ai connectors and Codex apps. Kanna's own tools stay available. Qoder uses a strict empty MCP config. Applies to new turns. Cursor and Grok always load theirs.",
+    keywords: ["mcp", "mcp servers", "connectors", "claude.ai", "plugins", "tools", "strict", "mcp.json", "config.toml", "codex", "claude", "qoder"],
   },
   submitWhileRunning: {
     sectionId: "general",
@@ -263,6 +263,12 @@ export const SETTINGS_ROWS = defineRows({
     title: "Grok Build Defaults",
     description: "Defaults for new Grok Build chats.",
     keywords: ["grok", "xai", "model"],
+  },
+  qoderDefaults: {
+    sectionId: "providers",
+    title: "Qoder Defaults",
+    description: "Defaults for new Qoder CLI chats.",
+    keywords: ["qoder", "model"],
   },
   piDefaults: {
     sectionId: "providers",

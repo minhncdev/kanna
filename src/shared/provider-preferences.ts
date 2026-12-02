@@ -142,6 +142,15 @@ export function normalizeGrokPreference(value?: ProviderPreferenceInput): Provid
   }
 }
 
+export function normalizeQoderPreference(value?: ProviderPreferenceInput): ChatProviderPreferences["qoder"] {
+  return {
+    model: modelIdFromInput(value)?.trim() || "default",
+    modelOptions: {},
+    planMode: false,
+    autoPlan: false,
+  }
+}
+
 // Exhaustive provider dispatch: the record is keyed by AgentProvider, so adding a
 // provider to AgentProvider forces a new entry here instead of silently falling
 // through to one provider's branch.
@@ -153,6 +162,7 @@ export const PROVIDER_NORMALIZERS: {
   cursor: normalizeCursorPreference,
   grok: normalizeGrokPreference,
   pi: normalizePiPreference,
+  qoder: normalizeQoderPreference,
 }
 
 export function normalizeProviderPreference<TProvider extends AgentProvider>(
@@ -171,6 +181,7 @@ export function normalizeProviderDefaults(
     cursor: normalizeCursorPreference(value?.cursor),
     grok: normalizeGrokPreference(value?.grok),
     pi: normalizePiPreference(value?.pi),
+    qoder: normalizeQoderPreference(value?.qoder),
   }
 }
 
@@ -189,6 +200,7 @@ export function mergeProviderDefaultsPatch(
   patch: AppSettingsPatch["providerDefaults"]
 ): ChatProviderPreferences {
   return {
+    qoder: { ...current.qoder, ...patch?.qoder, modelOptions: {} },
     claude: {
       ...current.claude,
       ...patch?.claude,

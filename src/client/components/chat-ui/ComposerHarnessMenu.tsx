@@ -171,7 +171,7 @@ function FastBoltIcon({ className }: { className?: string }) {
   )
 }
 
-type ModelOptionsOf = ClaudeModelOptions | CodexModelOptions | CursorModelOptions | PiModelOptions
+type ModelOptionsOf = ClaudeModelOptions | CodexModelOptions | CursorModelOptions | PiModelOptions | Record<string, never>
 
 export interface HarnessMenuBodyProps {
   providers: ProviderCatalogEntry[]
@@ -254,7 +254,7 @@ export function HarnessMenuBody({
           value={selectedProvider}
           onValueChange={onProviderChange}
           className="flex w-full"
-          optionClassName="flex-1 justify-center"
+          optionClassName="min-h-9 min-w-0 flex-1 justify-center focus-visible:bg-accent focus-visible:text-foreground"
           options={ordered.map((provider) => {
             const Icon = PROVIDER_ICONS[provider.id]
             const selected = provider.id === selectedProvider

@@ -6,6 +6,10 @@ import { App } from "./client/app/App"
 import { ThemeProvider } from "./client/hooks/useTheme"
 import "@xterm/xterm/css/xterm.css"
 import "./index.css"
+import { installMobileViewport } from "./client/lib/mobileViewport"
+
+const stopMobileViewport = installMobileViewport()
+if (import.meta.hot) import.meta.hot.dispose(stopMobileViewport)
 
 const container = document.getElementById("root")
 

@@ -340,3 +340,11 @@ describe("getEffectiveComposerState", () => {
     expect(getEffectiveComposerState(stored, "claude", providerDefaults).model).toBe(providerDefaults.claude.model)
   })
 })
+
+describe("Qoder composer capabilities", () => {
+  test("provider switch keeps opaque model and drops inherited Codex controls", () => {
+    const state = getEffectiveComposerState(claudeState({ planMode: true }), "qoder", providerDefaults, "native/model")
+    expect(state).toEqual({ provider: "qoder", model: "native/model", modelOptions: {}, planMode: false, autoPlan: false })
+    expect(deriveComposerOptionControls(state, PROVIDERS.find((provider) => provider.id === "qoder"))).toEqual({ reasoning: null, fastMode: null, mode: null })
+  })
+})

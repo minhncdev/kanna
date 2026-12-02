@@ -5,6 +5,7 @@ import {
   applyCodexModels,
   applyCursorModels,
   applyGrokModels,
+  applyQoderModels,
   applyPiFaveModels,
   cursorModelIdForOptions,
   normalizeClaudeModelOptions,
@@ -19,6 +20,22 @@ import { DEFAULT_PI_FAVE_MODELS, DEFAULT_PI_MODEL, resolveClaudeApiModelId } fro
 describe("provider catalog normalization", () => {
   afterEach(() => {
     resetServerProvidersForTests()
+  })
+
+  test("Qoder catalog preserves opaque ACP ids without invented effort or context", () => {
+    const state = [{ currentModelId: "account/model-v2", availableModels: [
+      { modelId: "auto", name: "Auto" }, { modelId: "account/model-v2", name: "Account Model" }, { modelId: "auto", name: "Duplicate" },
+    ] }]
+    expect(applyQoderModels(state)).toBe(true)
+    const catalog = SERVER_PROVIDERS.find((provider) => provider.id === "qoder")!
+    expect(catalog.models).toEqual([
+      { id: "default", label: "CLI Default", supportsEffort: false },
+      { id: "auto", label: "Auto", supportsEffort: false },
+      { id: "account/model-v2", label: "Account Model", supportsEffort: false },
+    ])
+    expect(catalog.supportsPlanMode).toBe(false)
+    expect(applyQoderModels(state)).toBe(false)
+    expect(normalizeServerModel("qoder", "account/model-v2")).toBe("account/model-v2")
   })
 
   test("applyPiFaveModels replaces the pi picker and default model", () => {

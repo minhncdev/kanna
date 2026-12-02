@@ -1,0 +1,485 @@
+{
+  "provenance": {
+    "date": "2026-12-02",
+    "site": "loopback static production demo",
+    "data": "synthetic in-memory backend; not running Kanna instance",
+    "limits": "CSS theme preview, CDP mobile emulation, not actual device or full backend end-to-end"
+  },
+  "states": {
+    "desktop-dark": {
+      "viewport": {
+        "width": 1728,
+        "height": 889
+      },
+      "theme": "dark",
+      "bodyFont": "Body, sans-serif",
+      "dialog": {
+        "rect": {
+          "x": 588.5,
+          "y": 594,
+          "width": 288,
+          "height": 93
+        },
+        "radius": "12px",
+        "background": "rgb(32, 33, 34)",
+        "text": "Claude Code\nCodex\nCursor\nGrok Build\nPi\nQoder\nModel\nCLI Default",
+        "buttons": [
+          {
+            "label": "Claude Code",
+            "pressed": "false",
+            "rect": {
+              "x": 593.5,
+              "y": 602,
+              "width": 46.328125,
+              "height": 36
+            }
+          },
+          {
+            "label": "Codex",
+            "pressed": "false",
+            "rect": {
+              "x": 639.828125,
+              "y": 602,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Cursor",
+            "pressed": "false",
+            "rect": {
+              "x": 686.1640625,
+              "y": 602,
+              "width": 46.328125,
+              "height": 36
+            }
+          },
+          {
+            "label": "Grok Build",
+            "pressed": "false",
+            "rect": {
+              "x": 732.4921875,
+              "y": 602,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Pi",
+            "pressed": "false",
+            "rect": {
+              "x": 778.828125,
+              "y": 602,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Qoder",
+            "pressed": "true",
+            "rect": {
+              "x": 825.1640625,
+              "y": 602,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Model",
+            "pressed": null,
+            "rect": {
+              "x": 772.9375,
+              "y": 648,
+              "width": 90.5625,
+              "height": 36
+            }
+          }
+        ]
+      },
+      "overflow": false,
+      "focused": "Qoder"
+    },
+    "desktop-light": {
+      "viewport": {
+        "width": 1728,
+        "height": 833
+      },
+      "theme": "light",
+      "bodyFont": "Body, sans-serif",
+      "dialog": {
+        "rect": {
+          "x": 588.5,
+          "y": 661,
+          "width": 288,
+          "height": 93
+        },
+        "radius": "12px",
+        "background": "rgb(255, 255, 255)",
+        "text": "Claude Code\nCodex\nCursor\nGrok Build\nPi\nQoder\nModel\nCLI Default",
+        "buttons": [
+          {
+            "label": "Claude Code",
+            "pressed": "false",
+            "rect": {
+              "x": 593.5,
+              "y": 669,
+              "width": 46.328125,
+              "height": 36
+            }
+          },
+          {
+            "label": "Codex",
+            "pressed": "false",
+            "rect": {
+              "x": 639.828125,
+              "y": 669,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Cursor",
+            "pressed": "false",
+            "rect": {
+              "x": 686.1640625,
+              "y": 669,
+              "width": 46.328125,
+              "height": 36
+            }
+          },
+          {
+            "label": "Grok Build",
+            "pressed": "false",
+            "rect": {
+              "x": 732.4921875,
+              "y": 669,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Pi",
+            "pressed": "false",
+            "rect": {
+              "x": 778.828125,
+              "y": 669,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Qoder",
+            "pressed": "true",
+            "rect": {
+              "x": 825.1640625,
+              "y": 669,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Model",
+            "pressed": null,
+            "rect": {
+              "x": 772.9375,
+              "y": 715,
+              "width": 90.5625,
+              "height": 36
+            }
+          }
+        ]
+      },
+      "overflow": false,
+      "focused": "Qoder"
+    },
+    "mobile-light": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "bodyFont": "Body, sans-serif",
+      "dialog": {
+        "rect": {
+          "x": 59,
+          "y": 680,
+          "width": 288,
+          "height": 93
+        },
+        "radius": "12px",
+        "background": "rgb(255, 255, 255)",
+        "text": "Claude Code\nCodex\nCursor\nGrok Build\nPi\nQoder\nModel\nCLI Default",
+        "buttons": [
+          {
+            "label": "Claude Code",
+            "pressed": "false",
+            "rect": {
+              "x": 64,
+              "y": 688,
+              "width": 46.328125,
+              "height": 36
+            }
+          },
+          {
+            "label": "Codex",
+            "pressed": "false",
+            "rect": {
+              "x": 110.328125,
+              "y": 688,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Cursor",
+            "pressed": "false",
+            "rect": {
+              "x": 156.6640625,
+              "y": 688,
+              "width": 46.328125,
+              "height": 36
+            }
+          },
+          {
+            "label": "Grok Build",
+            "pressed": "false",
+            "rect": {
+              "x": 202.9921875,
+              "y": 688,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Pi",
+            "pressed": "false",
+            "rect": {
+              "x": 249.328125,
+              "y": 688,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Qoder",
+            "pressed": "true",
+            "rect": {
+              "x": 295.6640625,
+              "y": 688,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Model",
+            "pressed": null,
+            "rect": {
+              "x": 243.4375,
+              "y": 734,
+              "width": 90.5625,
+              "height": 36
+            }
+          }
+        ]
+      },
+      "overflow": false,
+      "focused": "Claude Code"
+    },
+    "mobile-dark": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "bodyFont": "Body, sans-serif",
+      "dialog": {
+        "rect": {
+          "x": 59,
+          "y": 636,
+          "width": 288,
+          "height": 93
+        },
+        "radius": "12px",
+        "background": "rgb(32, 33, 34)",
+        "text": "Claude Code\nCodex\nCursor\nGrok Build\nPi\nQoder\nModel\nCLI Default",
+        "buttons": [
+          {
+            "label": "Claude Code",
+            "pressed": "false",
+            "rect": {
+              "x": 64,
+              "y": 644,
+              "width": 46.328125,
+              "height": 36
+            }
+          },
+          {
+            "label": "Codex",
+            "pressed": "false",
+            "rect": {
+              "x": 110.328125,
+              "y": 644,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Cursor",
+            "pressed": "false",
+            "rect": {
+              "x": 156.6640625,
+              "y": 644,
+              "width": 46.328125,
+              "height": 36
+            }
+          },
+          {
+            "label": "Grok Build",
+            "pressed": "false",
+            "rect": {
+              "x": 202.9921875,
+              "y": 644,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Pi",
+            "pressed": "false",
+            "rect": {
+              "x": 249.328125,
+              "y": 644,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Qoder",
+            "pressed": "true",
+            "rect": {
+              "x": 295.6640625,
+              "y": 644,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Model",
+            "pressed": null,
+            "rect": {
+              "x": 243.4375,
+              "y": 690,
+              "width": 90.5625,
+              "height": 36
+            }
+          }
+        ]
+      },
+      "overflow": false,
+      "focused": "Claude Code"
+    },
+    "mobile-360-dark": {
+      "viewport": {
+        "width": 360,
+        "height": 800
+      },
+      "theme": "dark",
+      "bodyFont": "Body, sans-serif",
+      "dialog": {
+        "rect": {
+          "x": 59,
+          "y": 636,
+          "width": 288,
+          "height": 93
+        },
+        "radius": "12px",
+        "background": "rgb(32, 33, 34)",
+        "text": "Claude Code\nCodex\nCursor\nGrok Build\nPi\nQoder\nModel\nCLI Default",
+        "buttons": [
+          {
+            "label": "Claude Code",
+            "pressed": "false",
+            "rect": {
+              "x": 64,
+              "y": 644,
+              "width": 46.328125,
+              "height": 36
+            }
+          },
+          {
+            "label": "Codex",
+            "pressed": "false",
+            "rect": {
+              "x": 110.328125,
+              "y": 644,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Cursor",
+            "pressed": "false",
+            "rect": {
+              "x": 156.6640625,
+              "y": 644,
+              "width": 46.328125,
+              "height": 36
+            }
+          },
+          {
+            "label": "Grok Build",
+            "pressed": "false",
+            "rect": {
+              "x": 202.9921875,
+              "y": 644,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Pi",
+            "pressed": "false",
+            "rect": {
+              "x": 249.328125,
+              "y": 644,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Qoder",
+            "pressed": "true",
+            "rect": {
+              "x": 295.6640625,
+              "y": 644,
+              "width": 46.3359375,
+              "height": 36
+            }
+          },
+          {
+            "label": "Model",
+            "pressed": null,
+            "rect": {
+              "x": 243.4375,
+              "y": 690,
+              "width": 90.5625,
+              "height": 36
+            }
+          }
+        ]
+      },
+      "overflow": false,
+      "focused": "Claude Code"
+    },
+    "settings": {
+      "accountsQoder": true,
+      "defaultsQoder": true,
+      "syntheticBackend": true
+    }
+  },
+  "keyboard": {
+    "ArrowLeftFromQoder": "Pi",
+    "ArrowRightFromPi": "Qoder",
+    "focusRing": "existing global suppression; selected state visible"
+  }
+}

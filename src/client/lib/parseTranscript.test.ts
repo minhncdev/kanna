@@ -12,6 +12,21 @@ function entry(partial: Omit<TranscriptEntry, "_id" | "createdAt">): TranscriptE
 }
 
 describe("processTranscriptMessages", () => {
+  test("live row updates by stable id, preserves earlier render, and becomes one durable hydrated message", () => {
+    const durable: TranscriptEntry[] = [entry({ kind: "user_prompt", content: "tiny" })]
+    const prefix = { _id: "live", createdAt: 1, kind: "assistant_text" as const, text: "Hello **" }
+    const complete = { ...prefix, text: "Hello **world**" }
+    const first = processTranscriptMessages(durable, null, prefix)
+    const second = processTranscriptMessages(durable, first, complete)
+    expect(first.filter((row) => row.kind === "assistant_text")).toMatchObject([{ id: "live", text: "Hello **" }])
+    expect(second.filter((row) => row.kind === "assistant_text")).toMatchObject([{ id: "live", text: "Hello **world**" }])
+    expect(durable).toHaveLength(1)
+    const final = processTranscriptMessages([...durable, complete], second)
+    expect(final).toEqual(second)
+    expect(processTranscriptMessages([...durable, complete], final, prefix)).toEqual(final)
+    expect(processTranscriptMessages(JSON.parse(JSON.stringify([...durable, complete])))).toEqual(final)
+  })
+
   test("hydrates tool results onto prior tool calls", () => {
     const messages = processTranscriptMessages([
       entry({

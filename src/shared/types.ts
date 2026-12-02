@@ -5,7 +5,7 @@ export type { TerminalPreset }
 export const STORE_VERSION = 2 as const
 export const PROTOCOL_VERSION = 1 as const
 
-export type AgentProvider = "claude" | "codex" | "cursor" | "grok" | "pi"
+export type AgentProvider = "claude" | "codex" | "cursor" | "grok" | "pi" | "qoder"
 export type LlmProviderKind = "openai" | "openrouter" | "custom"
 export type AppThemePreference = "light" | "dark" | "system"
 export type ChatSoundPreference = "never" | "unfocused" | "always"
@@ -143,6 +143,28 @@ export interface ChatAttachment {
   contentUrl: string
   mimeType: string
   size: number
+}
+
+export const QODER_MAX_IMAGE_BYTES = 5 * 1024 * 1024
+export const QODER_MAX_IMAGE_TOTAL_BYTES = 20 * 1024 * 1024
+
+export function isImageAttachment(attachment: ChatAttachment): boolean {
+  return attachment.kind === "image" || attachment.mimeType.toLowerCase().startsWith("image/")
+    || /\.(?:png|jpe?g|gif|webp|avif|bmp|ico|svg|tiff?|heic|heif)$/i.test(attachment.displayName)
+}
+
+/** Adapter limits, not Qoder model guarantees; bytes are checked again on the server. */
+export function providerAttachmentError(provider: AgentProvider | null | undefined, attachments: readonly ChatAttachment[]): string | null {
+  if (provider !== "qoder") return null
+  const images = attachments.filter(isImageAttachment)
+  if (images.some((image) => !["image/png", "image/jpeg", "image/gif", "image/webp"].includes(image.mimeType.toLowerCase()))) {
+    return "Qoder images must be PNG, JPEG, GIF or WebP."
+  }
+  if (images.some((image) => !Number.isSafeInteger(image.size) || image.size <= 0 || image.size > QODER_MAX_IMAGE_BYTES)) {
+    return "Qoder images must be non-empty and no larger than 5 MiB each."
+  }
+  return images.reduce((total, image) => total + image.size, 0) > QODER_MAX_IMAGE_TOTAL_BYTES
+    ? "Qoder images must total no more than 20 MiB per message." : null
 }
 
 export interface StandaloneTranscriptBundle {
@@ -400,6 +422,7 @@ export interface ProviderModelOptionsByProvider {
   cursor: CursorModelOptions
   grok: GrokModelOptions
   pi: PiModelOptions
+  qoder: Record<string, never>
 }
 
 export interface ProviderPreference<TModelOptions> {
@@ -452,6 +475,7 @@ export type ChatProviderPreferences = {
   cursor: ProviderPreference<CursorModelOptions>
   grok: ProviderPreference<GrokModelOptions>
   pi: ProviderPreference<PiModelOptions>
+  qoder: ProviderPreference<Record<string, never>>
 }
 
 export type ModelOptions = Partial<{
@@ -832,6 +856,16 @@ export const PROVIDERS: ProviderCatalogEntry[] = [
     models: piModelOptionsFromFaves(DEFAULT_PI_FAVE_MODELS),
     efforts: [...PI_REASONING_OPTIONS],
   },
+  {
+    id: "qoder",
+    label: "Qoder",
+    defaultModel: "default",
+    supportsPlanMode: false,
+    supportsAutoPlanMode: false,
+    // No invented model ids: the CLI chooses until ACP reports its catalog.
+    models: [{ id: "default", label: "CLI Default", supportsEffort: false }],
+    efforts: [],
+  },
 ]
 
 export function getProviderCatalog(provider: AgentProvider): ProviderCatalogEntry {
@@ -984,7 +1018,7 @@ export function supportsClaudeMaxReasoningEffort(modelId: string): boolean {
  * is never made a delegator.
  */
 export function providerHasKannaTools(provider: AgentProvider | null | undefined): boolean {
-  return provider !== "grok"
+  return provider !== "grok" && provider !== "qoder"
 }
 
 export function supportsProviderFastMode(provider: AgentProvider, modelId: string): boolean {
@@ -1070,6 +1104,8 @@ export interface ProjectSummary {
 }
 
 export interface SidebarChatRow {
+  /** Metadata-only native row. No Kanna chat exists until explicit adoption. */
+  nativeHistory?: import("./native-history").NativeHistorySummary
   _id: string
   _creationTime: number
   chatId: string
@@ -1520,6 +1556,7 @@ export interface AppSettingsPatch {
     codex?: Partial<Omit<ProviderPreference<CodexModelOptions>, "modelOptions">> & {
       modelOptions?: Partial<CodexModelOptions>
     }
+    qoder?: Partial<ProviderPreference<Record<string, never>>>
     cursor?: Partial<ProviderPreference<CursorModelOptions>>
     grok?: Partial<Omit<ProviderPreference<GrokModelOptions>, "modelOptions">> & {
       modelOptions?: Partial<GrokModelOptions>
@@ -1615,15 +1652,16 @@ export interface UsageLimitsSnapshot {
 // the coding-agent CLIs (claude, codex, cursor-agent), gh, and OpenRouter.
 // ---------------------------------------------------------------------------
 
-export type AuthServiceId = "claude" | "codex" | "cursor" | "grok" | "gh" | "openrouter"
+export type AuthServiceId = "claude" | "codex" | "cursor" | "grok" | "qoder" | "gh" | "openrouter"
 
-export const AUTH_SERVICE_ORDER: AuthServiceId[] = ["claude", "codex", "cursor", "grok", "gh", "openrouter"]
+export const AUTH_SERVICE_ORDER: AuthServiceId[] = ["claude", "codex", "cursor", "grok", "qoder", "gh", "openrouter"]
 
 export const AUTH_SERVICE_LABELS: Record<AuthServiceId, string> = {
   claude: "Claude Code",
   codex: "Codex",
   cursor: "Cursor",
   grok: "Grok Build",
+  qoder: "Qoder",
   gh: "GitHub",
   openrouter: "OpenRouter",
 }
@@ -1687,7 +1725,7 @@ export interface ProviderAuthSnapshot {
  * OpenAI-compatible endpoint — don't conflate it with the OpenRouter card).
  */
 export function authServiceForProvider(provider: AgentProvider): AuthServiceId | null {
-  if (provider === "claude" || provider === "codex" || provider === "cursor" || provider === "grok") return provider
+  if (provider === "claude" || provider === "codex" || provider === "cursor" || provider === "grok" || provider === "qoder") return provider
   return null
 }
 
@@ -2687,6 +2725,9 @@ export interface ChatNextRun {
 }
 
 export interface ChatRuntime {
+  nativeHistory?: import("./native-history").NativeHistorySummary
+  /** Live, replaceable assistant row. Persisted once at its boundary, never part of transcript offsets. */
+  streamingMessage?: Extract<TranscriptEntry, { kind: "assistant_text" }>
   chatId: string
   projectId: string
   localPath: string

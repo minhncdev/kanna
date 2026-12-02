@@ -13,6 +13,7 @@ import type { AppSettingsManager } from "./app-settings"
 import type { DiscoveredProject } from "./discovery"
 import { DiffStore } from "./diff-store"
 import { EventStore } from "./event-store"
+import { NativeHistoryService } from "./native-history-service"
 import { openExternal } from "./external-open"
 import { KeybindingsManager } from "./keybindings"
 import { killLocalHttpServer, listLocalHttpServers } from "./local-http-servers"
@@ -153,6 +154,7 @@ interface CreateWsRouterArgs {
    * the same code as these commands. Built here when not handed in.
    */
   chatCommands?: ChatCommands
+  nativeHistory?: NativeHistoryService
 }
 
 interface SnapshotBroadcastFilter {
@@ -263,7 +265,12 @@ export function createWsRouter({
   providerAuth,
   backgroundChatPushIntervalMs = BACKGROUND_CHAT_PUSH_INTERVAL_MS,
   chatCommands: providedChatCommands,
+  nativeHistory: providedNativeHistory,
 }: CreateWsRouterArgs) {
+  // Each provider's resume path fails closed: Codex strict resume, Claude SDK
+  // resume without lost-session fallback, Qoder ACP load/resume capability.
+  const nativeHistory = providedNativeHistory ?? new NativeHistoryService(store, { resumeProviders: ["codex", "claude", "qoder"] })
+  let nativeHistoryVersion = 0
   const sockets = new Set<ServerWebSocket<ClientState>>()
   let pendingBroadcastTimer: ReturnType<typeof setTimeout> | null = null
   let pendingBroadcastAll = false
@@ -438,6 +445,7 @@ export function createWsRouter({
     // settings, read anchors).
     const memoKey = [
       store.stateVersion,
+      nativeHistoryVersion,
       sidebarInputsVersion,
       Math.floor(Date.now() / SIDEBAR_CLOCK_BUCKET_MS),
       JSON.stringify([...activeStatuses].sort()),
@@ -467,6 +475,7 @@ export function createWsRouter({
       repoLabels: worktreeProbe.getRepoLabels(),
       projectsWithoutRepo: worktreeProbe.getProjectsWithoutRepo(),
       projectIcons: projectIcons?.getUrls(),
+      nativeHistories: new Map([...store.state.projectsById.keys()].map((projectId) => [projectId, nativeHistory.summaries(projectId)])),
     })
 
     const sidebar: SidebarSnapshotEntry = {
@@ -676,7 +685,8 @@ export function createWsRouter({
           topic.chatId,
           (chatId, options) => store.getClientTranscript(chatId, 0, options),
           agent.getSubagents?.(topic.chatId),
-          agent.getWaitingOn?.(topic.chatId)
+          agent.getWaitingOn?.(topic.chatId),
+          agent.getStreamingMessage?.(topic.chatId)
         ),
       },
     }
@@ -714,7 +724,8 @@ export function createWsRouter({
       // window does not reach is ignored by its client.
       (id, options) => store.getClientTranscript(id, fromIndex ?? getEarliestChatWindowStart(id), { ...options, foldsFrom: getEarliestChatWindowStart(id) }),
       agent.getSubagents?.(chatId),
-      agent.getWaitingOn?.(chatId)
+      agent.getWaitingOn?.(chatId),
+      agent.getStreamingMessage?.(chatId)
     )
     if (cache) {
       (cache.chat ??= new Map()).set(key, data)
@@ -1299,6 +1310,24 @@ export function createWsRouter({
         }
       }
       switch (command.type) {
+        case "project.nativeHistory.refresh": {
+          await nativeHistory.refresh(command.projectId)
+          nativeHistoryVersion++
+          send(ws, { v: PROTOCOL_VERSION, type: "ack", id, result: { warnings: nativeHistory.status(command.projectId) } })
+          await broadcastFilteredSnapshots({ includeSidebar: true })
+          return
+        }
+        case "nativeHistory.read": {
+          const result = await nativeHistory.read(command.projectId, command.nativeId, command.cursor)
+          send(ws, { v: PROTOCOL_VERSION, type: "ack", id, result })
+          return
+        }
+        case "nativeHistory.adopt": {
+          const result = await nativeHistory.adopt(command.projectId, command.nativeId, command.confirmStopped)
+          send(ws, { v: PROTOCOL_VERSION, type: "ack", id, result })
+          await broadcastFilteredSnapshots({ includeSidebar: true, includeLocalProjects: true, chatIds: new Set([result.chatId]) })
+          return
+        }
         case "system.ping": {
           send(ws, { v: PROTOCOL_VERSION, type: "ack", id })
           return
@@ -1576,6 +1605,7 @@ export function createWsRouter({
           const normalizedPath = resolveLocalPath(command.localPath)
           const existingProjectId = store.state.projectIdsByPath.get(normalizedPath)
           const project = await store.openProject(command.localPath)
+          void nativeHistory.refresh(project.id).then(() => { nativeHistoryVersion++; return broadcastFilteredSnapshots({ includeSidebar: true }) }).catch(() => {})
           await refreshDiscovery()
           send(ws, { v: PROTOCOL_VERSION, type: "ack", id, result: { projectId: project.id } })
           if (!existingProjectId) {

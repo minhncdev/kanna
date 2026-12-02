@@ -25,7 +25,7 @@ type SetupStep = "mac" | (typeof BASE_STEPS)[number] | "cloud" | "done"
 /** Auto-advance delay after a skippable step connects — long enough to see the ✓ land. */
 const AUTO_ADVANCE_MS = 900
 
-const AGENT_SERVICES: AuthServiceId[] = ["claude", "codex", "cursor"]
+const AGENT_SERVICES: AuthServiceId[] = ["claude", "codex", "cursor", "qoder"]
 
 /** A title and, at most, one short line. The card under it says the rest. */
 function StepHeading({ title, description }: { title: string; description?: string }) {
@@ -442,7 +442,7 @@ export const SetupWizard = memo(function SetupWizard() {
                 <StepHeading title="You're all set" />
               </div>
               <SetupList className="mt-8">
-                {(["claude", "codex", "cursor", "gh", "openrouter"] as AuthServiceId[]).map((id) => {
+                {(["claude", "codex", "cursor", "qoder", "gh", "openrouter"] as AuthServiceId[]).map((id) => {
                   const connected = selectAuthService(snapshot, id)?.authStatus === "signed_in"
                   const Icon = AUTH_SERVICE_ICONS[id]
                   return (

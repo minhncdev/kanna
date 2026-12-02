@@ -124,6 +124,42 @@ describe("trimTrailingPastedNewlines", () => {
 })
 
 describe("ChatInput", () => {
+  test("Qoder supported images enable send; unsupported formats preserve draft and disable send on desktop and phone", () => {
+    const chatId = "qoder-image-draft"
+    const draft = useChatInputStore.getState()
+    const image = { id: "image", kind: "image" as const, displayName: "photo.png", mimeType: "image/png", size: 1, absolutePath: "/empty/photo.png", relativePath: "photo.png", contentUrl: "/attachments/image" }
+    draft.setDraft(chatId, "Keep this draft")
+    draft.setAttachmentDrafts(chatId, [image])
+    let sent = false
+    try {
+      for (const layout of ["desktop", "phone"] as const) {
+        const html = renderToStaticMarkup(createElement(ChatInput, {
+          chatId, layout, onSubmit: async () => { sent = true }, disabled: false, canCancel: false,
+          activeProvider: "qoder", availableProviders: PROVIDERS,
+        }))
+        expect(html).not.toContain("Qoder images must")
+        expect(html).not.toMatch(/aria-label="Send message"[^>]*disabled=""/)
+        draft.setAttachmentDrafts(chatId, [{ ...image, mimeType: "image/svg+xml" }])
+        const invalid = renderToStaticMarkup(createElement(ChatInput, {
+          chatId, layout, onSubmit: async () => { sent = true }, disabled: false, canCancel: false,
+          activeProvider: "qoder", availableProviders: PROVIDERS,
+        }))
+        expect(invalid).toContain("Qoder images must be PNG, JPEG, GIF or WebP")
+        expect(invalid).toMatch(/aria-label="Send message"[^>]*disabled=""/)
+        expect(draft.getAttachmentDrafts(chatId)).toEqual([{ ...image, mimeType: "image/svg+xml" }])
+        draft.setAttachmentDrafts(chatId, [image])
+        expect(html).toContain("Keep this draft")
+        expect(html).toContain("photo.png")
+        expect(draft.getDraft(chatId)).toBe("Keep this draft")
+        expect(draft.getAttachmentDrafts(chatId)).toEqual([image])
+      }
+      expect(sent).toBe(false)
+    } finally {
+      draft.clearDraft(chatId)
+      draft.clearAttachmentDrafts(chatId)
+    }
+  })
+
   test("renders + as a native file input target after the field, on every width", () => {
     const html = renderToStaticMarkup(createElement(ChatInput, {
       onSubmit: async () => undefined,

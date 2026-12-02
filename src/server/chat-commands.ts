@@ -1,5 +1,5 @@
 import type { ClientCommand } from "../shared/protocol"
-import { providerHasKannaTools, type MessageSource } from "../shared/types"
+import { providerAttachmentError, providerHasKannaTools, type MessageSource } from "../shared/types"
 import type { AgentCoordinator } from "./agent"
 import type { AnalyticsReporter } from "./analytics"
 import type { EventStore } from "./event-store"
@@ -183,6 +183,8 @@ export function createChatCommands({ store, agent, analytics, delegatorMode }: C
 
     /** Starts a turn when the chat is idle, and queues behind the running one otherwise. */
     async send(command: Command<"chat.send">, extras?: { source?: MessageSource }) {
+      const attachmentError = providerAttachmentError(command.provider ?? (command.chatId ? store.getChat(command.chatId)?.provider : null), command.attachments ?? [])
+      if (attachmentError) throw new Error(attachmentError)
       // A send with no chat makes one, through `create`, so its role is decided there too.
       let chatId = command.chatId
       if (!chatId) {

@@ -35,6 +35,7 @@ function sameChatRow(left: SidebarChatRow, right: SidebarChatRow): boolean {
     && left.doneAt === right.doneAt
     && left.localPath === right.localPath
     && left.provider === right.provider
+    && JSON.stringify(left.nativeHistory) === JSON.stringify(right.nativeHistory)
     && left.model === right.model
     && left.lastMessageAt === right.lastMessageAt
     && left.lastTurnStartedAt === right.lastTurnStartedAt

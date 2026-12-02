@@ -823,6 +823,7 @@ const PROVIDER_LABELS: Record<AgentProvider, string> = {
   cursor: "Cursor",
   grok: "Grok Build",
   pi: "Pi",
+  qoder: "Qoder",
 }
 
 function pickKeyword(prompt: string) {

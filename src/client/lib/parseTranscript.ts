@@ -240,8 +240,11 @@ function isPrefix(previous: TranscriptEntry[], entries: TranscriptEntry[]): bool
  */
 export function processTranscriptMessages(
   entries: TranscriptEntry[],
-  previousMessages?: HydratedTranscriptMessage[] | null
+  previousMessages?: HydratedTranscriptMessage[] | null,
+  streamingMessage?: Extract<TranscriptEntry, { kind: "assistant_text" }>
 ): HydratedTranscriptMessage[] {
+  // Live text replaces one row by id; durable transcript offsets/counts never include deltas.
+  if (streamingMessage && !entries.some((entry) => entry._id === streamingMessage._id)) entries = [...entries, streamingMessage]
   const previousState = previousMessages ? hydrationStates.get(previousMessages) : undefined
   const resume = previousMessages && previousState && isPrefix(previousState.entries, entries)
     ? { messages: previousMessages, state: previousState }

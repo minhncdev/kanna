@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises"
 import { homedir, tmpdir } from "node:os"
 import path from "node:path"
-import type { AppSettingsSnapshot, ChatSnapshot, KannaStatus, KeybindingsSnapshot, LlmProviderSnapshot, SidebarData, UpdateSnapshot } from "../shared/types"
+import type { AppSettingsSnapshot, ChatRuntime, ChatSnapshot, KannaStatus, KeybindingsSnapshot, LlmProviderSnapshot, SidebarData, UpdateSnapshot } from "../shared/types"
 import { applySidebarPatch, type SidebarPatch } from "../shared/sidebar-patch"
 import { PROTOCOL_VERSION } from "../shared/types"
 import { findTranscriptWindowStart } from "../shared/transcript-window"
@@ -144,6 +144,7 @@ const DEFAULT_APP_SETTINGS_SNAPSHOT: AppSettingsSnapshot = {
       planMode: false,
       autoPlan: false,
     },
+    qoder: { model: "default", modelOptions: {}, planMode: false, autoPlan: false },
     pi: {
       model: "~anthropic/claude-fable-latest",
       modelOptions: {
@@ -2671,6 +2672,37 @@ describe("transcript windows", () => {
   const chatData = (ws: FakeWebSocket, index: number) =>
     (ws.sent[index] as { snapshot: { data: { messages: Array<{ _id: string }>; startIndex: number; incremental?: boolean; outline?: unknown[] } } }).snapshot.data
 
+  test("live text crosses runtime-only pushes before durable completion without offset inflation", async () => {
+    const entries = [turn(1)[0]!]
+    let live: ChatRuntime["streamingMessage"]
+    const router = createWindowedRouter(entries, { agent: {
+      getActiveStatuses: () => new Map([["chat-1", "running"]]), getDrainingChatIds: () => new Set(),
+      getStreamingMessage: () => live,
+    } as never })
+    const ws = new FakeWebSocket()
+    router.handleOpen(ws as never)
+    await router.handleMessage(ws as never, JSON.stringify({ v: 1, type: "subscribe", id: "sub", topic: { type: "chat", chatId: "chat-1" } }))
+    let held = (ws.sent.at(-1) as { snapshot: { data: ChatSnapshot } }).snapshot.data
+    for (const text of ["Hello ", "Hello world"]) {
+      live = { _id: "live", createdAt: 1, kind: "assistant_text", text }
+      const previousPushes = ws.sent.length
+      await router.broadcastSnapshots()
+      expect(ws.sent.length).toBe(previousPushes + 1)
+      const incoming = (ws.sent.at(-1) as { snapshot: { data: ChatSnapshot } }).snapshot.data
+      expect(incoming.messages).toEqual([])
+      expect(incoming.startIndex).toBe(1)
+      held = foldChatSnapshot(held, null, incoming)!
+      expect(held.runtime.streamingMessage?.text).toBe(text)
+      expect(held.messages).toHaveLength(1)
+    }
+    entries.push(live!)
+    live = undefined
+    await router.broadcastSnapshots()
+    held = foldChatSnapshot(held, null, (ws.sent.at(-1) as { snapshot: { data: ChatSnapshot } }).snapshot.data)!
+    expect(held.runtime.streamingMessage).toBeUndefined()
+    expect(held.messages.filter((entry) => entry.kind === "assistant_text")).toMatchObject([{ _id: "live", text: "Hello world" }])
+  })
+
   test("opens on the last window of assistant messages with the whole outline", async () => {
     const router = createWindowedRouter([...turn(1), ...turn(2), ...turn(3)])
     const ws = new FakeWebSocket()
@@ -2878,7 +2910,7 @@ describe("transcript windows", () => {
       // The client's cache may hold an old catalog, so the incremental first
       // push carries the current one.
       expect(chatData(ws, 0).incremental).toBe(true)
-      expect(providersOf(0)?.map((provider) => provider.id)).toEqual(["claude", "codex", "cursor", "grok", "pi"])
+      expect(providersOf(0)?.map((provider) => provider.id)).toEqual(["claude", "codex", "cursor", "grok", "pi", "qoder"])
 
       // Unchanged catalog: no later push repeats it.
       await router.broadcastSnapshots()

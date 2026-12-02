@@ -54,6 +54,7 @@ export const USER_PROMPT_TOOLS: Record<AgentProvider, readonly UserPromptTool[]>
     { name: "ExitPlanMode", only: "planMode" },
   ],
   pi: [],
+  qoder: [{ name: "AskUserQuestion" }],
 }
 
 export interface AgentToAgentTurn {
