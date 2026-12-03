@@ -40,6 +40,48 @@ function extractCookie(response: Response) {
   return header!.split(";", 1)[0]
 }
 
+describe("external TLS proxy auth", () => {
+  const auth = createAuthManager("secret")
+  const request = (origin: string, extra: Record<string, string> = {}) =>
+    new Request("http://127.0.0.1:3210/auth/login", {
+      method: "POST",
+      headers: { Host: "kanna.example.com", Origin: origin, "Content-Type": "application/json", ...extra },
+      body: JSON.stringify({ password: "secret" }),
+    })
+
+  test("accepts HTTPS on the preserved Host without enabling forwarded-header trust", async () => {
+    const req = request("https://kanna.example.com")
+    expect(auth.validateOrigin(req)).toBe(true)
+    const response = await auth.handleLogin(req, "/")
+    expect(response.status).toBe(200)
+    expect(extractCookie(response)).toContain("kanna_session=")
+    expect(auth.handleLogout(request("https://kanna.example.com")).status).toBe(200)
+  })
+
+  test("normalizes the default HTTPS port", () => {
+    expect(auth.validateOrigin(request("https://kanna.example.com", { Host: "kanna.example.com:443" }))).toBe(true)
+  })
+
+  test("rejects foreign origins, ports, opaque origins and forwarded-host spoofing", async () => {
+    for (const origin of ["https://evil.test", "https://kanna.example.com.evil.test", "https://kanna.example.com:444", "null", "not a URL"]) {
+      const req = request(origin, { "X-Forwarded-Host": "evil.test", "X-Forwarded-Proto": "https" })
+      expect(auth.validateOrigin(req)).toBe(false)
+      expect((await auth.handleLogin(req, "/")).status).toBe(403)
+      expect(auth.handleLogout(request(origin)).status).toBe(403)
+    }
+  })
+
+  test("still rejects an incorrect password", async () => {
+    const req = new Request(request("https://kanna.example.com"), { body: JSON.stringify({ password: "wrong" }) })
+    expect((await auth.handleLogin(req, "/")).status).toBe(401)
+  })
+
+  test("does not relax explicitly trusted proxy scheme checks", () => {
+    const trusted = createAuthManager("secret", { trustProxy: true })
+    expect(trusted.validateOrigin(request("https://kanna.example.com", { "X-Forwarded-Proto": "http" }))).toBe(false)
+  })
+})
+
 describe("password auth", () => {
   test("serves the app shell to unauthenticated browser requests", async () => {
     const { server } = await startPasswordServer()

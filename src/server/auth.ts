@@ -207,8 +207,13 @@ export function createAuthManager(password: string, options: AuthManagerOptions 
     const origin = req.headers.get("origin")
     if (!origin) return true
     if (origin === new URL(req.url).origin) return true
-    if (!trustProxy) return false
-    return origin === effectiveOrigin(req, trustProxy)
+    if (trustProxy) return origin === effectiveOrigin(req, trustProxy)
+    // External TLS proxies preserve Host; never use an untrusted X-Forwarded-Host.
+    try {
+      return origin === new URL(`https://${req.headers.get("host") ?? new URL(req.url).host}`).origin
+    } catch {
+      return false
+    }
   }
 
   function createSessionCookie(req: Request) {
